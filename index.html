@@ -38,9 +38,19 @@ header{display:flex;align-items:center;gap:8px;padding:8px 12px calc(8px + env(s
 .btn.on{border-color:var(--winter);color:var(--winter);font-weight:600}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn.danger{color:var(--danger);border-color:var(--danger)}
-main{flex:1;overflow:auto;padding:0 12px 12px;-webkit-overflow-scrolling:touch}
-.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
-@media (max-width:820px){.grid{grid-template-columns:1fr}}
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;overflow:hidden;padding:0 12px 12px}
+.grid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.flowcard{display:flex;flex-direction:column;min-height:0}
+.col{min-height:0;overflow:auto}
+.sketchcard{flex:1;display:flex;flex-direction:column;min-height:260px}
+/* Narrow window (Split View): page scrolls, flow keeps its own scroll box */
+@media (max-width:820px){
+  main{overflow:auto}
+  .grid{flex:none;grid-template-columns:1fr}
+  .flowcard{height:65vh}
+  .col{overflow:visible}
+  .sketchcard{min-height:320px}
+}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px}
 .card h3{margin:0 0 8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
 .fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
@@ -49,28 +59,41 @@ main{flex:1;overflow:auto;padding:0 12px 12px;-webkit-overflow-scrolling:touch}
 .f input{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px;font-size:18px;font-variant-numeric:tabular-nums;min-height:44px}
 .f input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .span2{grid-column:span 2}
-.flow{display:flex;flex-direction:column;gap:6px}
+.flow{flex:1;min-height:0;overflow-y:auto;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 28px);mask-image:linear-gradient(to bottom,transparent 0,#000 28px);display:flex;flex-direction:column;gap:6px;padding:2px 2px 40vh;margin:0 -2px;overscroll-behavior:contain}
+.sep{flex:none;height:3px;background:var(--muted);opacity:.55;border-radius:2px;margin:6px 4px}
+.item.ms{border-width:2px;border-color:var(--muted);background:var(--panel)}
+.item.ms .lbl{font-weight:700}
 .item{display:flex;align-items:center;gap:12px;padding:10px 12px;min-height:52px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);text-align:left;width:100%}
 .item .box{width:26px;height:26px;border:2px solid var(--muted);border-radius:7px;flex:none;display:grid;place-items:center;font-weight:800}
 .item .lbl{flex:1;font-size:18px}
 .item .t{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-.item.done{background:var(--doneBg);border-color:var(--done)}
+.item{flex:none;transition:min-height .15s,padding .15s,opacity .15s}
+.flow .item.done{min-height:36px;padding:5px 12px;opacity:.45;background:transparent;border-color:var(--line);border-style:dashed}
+.flow .item.done .lbl{font-size:15px;text-decoration:line-through;text-decoration-color:var(--muted)}
+.flow .item.done .box{width:20px;height:20px;font-size:12px}
 .item.done .box{background:var(--done);border-color:var(--done);color:#fff}
-.item.done .lbl{opacity:.75}
-.item.next{background:var(--nextBg);border-color:var(--next)}
+.wgrid .item.done{background:var(--doneBg);border-color:var(--done)}
+.item.next{background:var(--nextBg);border-color:var(--next);border-width:2px;min-height:60px}
+.item.next .lbl{font-weight:700;font-size:20px}
 .item.next .box{border-color:var(--next)}
-.item.push{justify-content:center}
-.item.push .lbl{flex:none;font-weight:800;letter-spacing:.2em}
+.item.push{justify-content:center;border-width:3px;border-color:var(--text)}
+.item.push .lbl{flex:none;font-weight:800;letter-spacing:.25em}
+.flow .item.push.done{border-width:2px;border-style:solid}
 .progress{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;margin-bottom:8px}
 .progress>div{height:100%;background:var(--done);transition:width .2s}
 textarea{width:100%;min-height:96px;resize:vertical;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px;font:16px/1.35 inherit;font-family:inherit}
 .notes{display:flex;flex-direction:column;gap:10px}
 .notes .f label{font-size:12px}
 .col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.notes textarea{min-height:64px}
 .winter h3{color:var(--winter)}
-.wgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:6px}
+.wgrid .item{min-height:44px;padding:6px 10px;gap:8px}
+.wgrid .item .lbl{font-size:16px}
+.wgrid .item .box{width:22px;height:22px}
+.wgrid .item .t{display:none}
 .linkbtn{background:none;border:none;color:var(--accent);font-size:13px;padding:6px;min-height:32px;text-transform:none;letter-spacing:0}
-canvas.sketch{width:100%;height:220px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;touch-action:none;display:block}
+canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px solid var(--line);border-radius:8px;touch-action:none;display:block}
 .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:10}
 .sheet{position:fixed;top:calc(max(env(safe-area-inset-top), 24px) + 22px);bottom:calc(80px + env(safe-area-inset-bottom));right:16px;width:min(560px,calc(100% - 32px));background:var(--panel);border:1px solid var(--line);border-radius:16px;display:none;flex-direction:column;z-index:11;box-shadow:0 20px 60px rgba(0,0,0,.4)}
 .sheet.open,.sheet-bg.open{display:flex}
@@ -117,6 +140,9 @@ canvas.sketch{width:100%;height:220px;background:var(--panel2);border:1px solid 
 <script>
 'use strict';
 /* ---------- Static content ---------- */
+// Phase breaks follow the heavy lines of the paper pad; MILESTONES are the shaded rows.
+const PHASE_END = new Set(["ATIS","Preflight CL","Press. Hyd","Before start CL","PUSH"]);
+const MILESTONES = new Set(["Preflight CL","Before start CL"]);
 const FLOW = ["Cabin log book","Water / waste","2C / Service pax","Security check","NOTOC","ATIS","Preflight CL","Refuel","Dep clearance","Briefing","ATL > Press. Hyd","APU > Disc. Ext.","Loadsheet","OPT","Speech","Doors","Press. Hyd","Before start CL","PUSH","Cabin ready / GPS"];
 const COLD = ["Ex. Inspect.","Prob heat","Temp Corr.","ENG / Wing AI","De-Ice","Run-Up","FC & Flaps","Pre-TO chk"];
 const AFTER_LND = ["AI, Flaps 15","Trim 5"];
@@ -187,16 +213,8 @@ function renderMain(){
   });
   fc.append(fg); m.append(fc);
 
-  const grid = el("div",{class:"grid",style:"margin-top:12px"});
-  // Flow
-  const done = FLOW.filter(x=>L.flow[x]).length;
-  const nextIdx = FLOW.findIndex(x=>!L.flow[x]);
-  const flowCard = el("div",{class:"card"},
-    el("h3",{}, el("span",{},"Departure flow  "+done+"/"+FLOW.length), viewing?"":el("button",{class:"linkbtn",onclick:()=>confirmBox("Clear all ticks for this leg?",[["Cancel",()=>{}],["Clear",()=>{L.flow={};save();render();},"danger"]])},"Reset leg")),
-    el("div",{class:"progress"}, el("div",{style:"width:"+(done/FLOW.length*100)+"%"})));
-  const fl = el("div",{class:"flow"});
-  FLOW.forEach((x,i)=>fl.append(itemBtn(x, L.flow, i===nextIdx, x==="PUSH")));
-  flowCard.append(fl);
+  const grid = el("div",{class:"grid"});
+  const flowCard = el("div",{class:"card flowcard",id:"flowcard"});
   grid.append(flowCard);
 
   // Right column
@@ -209,8 +227,8 @@ function renderMain(){
     const ag = el("div",{class:"wgrid"}); AFTER_LND.forEach(x=>ag.append(itemBtn(x,L.aft,false)));
     w.append(ag); col.append(w);
   }
-  const nc = el("div",{class:"card notes"}, el("h3",{},"Notes"));
-  [["mel","MEL / Supp."],["load","Loadsheet"],["clr","Clearance / Notes"]].forEach(([k,lab])=>{
+  const nc = el("div",{class:"card notes"});
+  [["mel","MEL / Supp."]].forEach(([k,lab])=>{
     nc.append(el("div",{class:"f"}, el("label",{},lab),
       el("textarea",{autocapitalize:"characters",autocorrect:"off",spellcheck:"false",oninput:e=>{L.notes[k]=e.target.value; save();}}, L.notes[k]||"")));
   });
@@ -218,22 +236,50 @@ function renderMain(){
   col.append(sketchCard(L));
   grid.append(col);
   m.append(grid);
+  renderFlow(false);
 }
-function itemBtn(label, store, isNext, isPush){
+/* Flow: own scroll box. Done rows shrink and fade; the list glides so the next open item sits near the top. */
+function renderFlow(animate){
+  const L = leg(), card = $("#flowcard"); if(!card) return;
+  const oldList = card.querySelector(".flow"), oldTop = oldList ? oldList.scrollTop : 0;
+  card.innerHTML = "";
+  const done = FLOW.filter(x=>L.flow[x]).length;
+  const nextIdx = FLOW.findIndex(x=>!L.flow[x]);
+  card.append(
+    el("h3",{}, el("span",{},"Departure flow  "+done+"/"+FLOW.length), viewing?"":el("button",{class:"linkbtn",onclick:()=>confirmBox("Clear all ticks for this leg?",[["Cancel",()=>{}],["Clear",()=>{L.flow={};save();renderFlow(false);renderTabs();},"danger"]])},"Reset leg")),
+    el("div",{class:"progress"}, el("div",{style:"width:"+(done/FLOW.length*100)+"%"})));
+  const fl = el("div",{class:"flow"});
+  FLOW.forEach((x,i)=>{
+    const b = itemBtn(x, L.flow, i===nextIdx, x==="PUSH", ()=>{ renderFlow(true); renderTabs(); });
+    if(MILESTONES.has(x)) b.classList.add("ms");
+    if(i===nextIdx) b.id="nextItem";
+    fl.append(b);
+    if(PHASE_END.has(x) && i<FLOW.length-1) fl.append(el("div",{class:"sep"}));
+  });
+  card.append(fl);
+  fl.scrollTop = oldTop;
+  requestAnimationFrame(()=>{
+    const n = fl.querySelector("#nextItem");
+    // keep one or two finished rows visible above the next item
+    const target = n ? Math.max(0, n.offsetTop - fl.offsetTop - 84) : fl.scrollHeight;
+    if(animate) fl.scrollTo({top:target, behavior:"smooth"}); else fl.scrollTop = target;
+  });
+}
+function itemBtn(label, store, isNext, isPush, after){
   const d = store[label];
   return el("button",{class:"item"+(d?" done":"")+(isNext?" next":"")+(isPush?" push":""),
-    onclick:()=>{ if(viewing) return; if(store[label]) delete store[label]; else store[label]=Date.now(); save(); render(); }},
+    onclick:()=>{ if(viewing) return; if(store[label]) delete store[label]; else store[label]=Date.now(); save(); (after||render)(); }},
     el("span",{class:"box"}, d?"✓":""), el("span",{class:"lbl"},label), el("span",{class:"t"}, d?hhmm(d):""));
 }
 
 /* ---------- Sketch (Apple Pencil) ---------- */
 function sketchCard(L){
   const c = el("canvas",{class:"sketch"});
-  const card = el("div",{class:"card"}, el("h3",{}, el("span",{},"Scratch pad (Pencil)"),
+  const card = el("div",{class:"card sketchcard"}, el("h3",{}, el("span",{},"Scratch pad (Pencil)"),
     viewing?"":el("button",{class:"linkbtn",onclick:()=>{L.sketch=null;save();draw();}},"Clear")), c);
   let ctx, drawing=false, last=null;
   function size(){ const r=c.getBoundingClientRect(); if(!r.width) return; const dpr=window.devicePixelRatio||1; c.width=r.width*dpr; c.height=r.height*dpr; ctx=c.getContext("2d"); ctx.scale(dpr,dpr); draw(); }
-  function draw(){ if(!ctx) return; ctx.clearRect(0,0,c.width,c.height); if(L.sketch){ const img=new Image(); img.onload=()=>{ const r=c.getBoundingClientRect(); ctx.drawImage(img,0,0,r.width,r.height); }; img.src=L.sketch; } }
+  function draw(){ if(!ctx) return; ctx.clearRect(0,0,c.width,c.height); if(L.sketch){ const img=new Image(); img.onload=()=>{ const k=window.devicePixelRatio||1; ctx.drawImage(img,0,0,img.width/k,img.height/k); }; img.src=L.sketch; } }
   const pos = e => { const r=c.getBoundingClientRect(); return [e.clientX-r.left, e.clientY-r.top]; };
   c.addEventListener("pointerdown",e=>{ if(viewing) return; if(e.pointerType==="touch" && !e.isPrimary) return; drawing=true; last=pos(e); c.setPointerCapture(e.pointerId); });
   c.addEventListener("pointermove",e=>{ if(!drawing) return; const p=pos(e);
