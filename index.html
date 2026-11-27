@@ -93,7 +93,7 @@ textarea{width:100%;min-height:96px;resize:vertical;background:var(--panel2);bor
 .wgrid .item .box{width:22px;height:22px}
 .wgrid .item .t{display:none}
 .linkbtn{background:none;border:none;color:var(--accent);font-size:13px;padding:6px;min-height:32px;text-transform:none;letter-spacing:0}
-canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px solid var(--line);border-radius:8px;touch-action:none;display:block}
+canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px solid var(--line);border-radius:8px;touch-action:none;display:block;-webkit-touch-callout:none;-webkit-user-select:none}
 .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:10}
 .sheet{position:fixed;top:calc(max(env(safe-area-inset-top), 24px) + 22px);bottom:calc(80px + env(safe-area-inset-bottom));right:16px;width:min(560px,calc(100% - 32px));background:var(--panel);border:1px solid var(--line);border-radius:16px;display:none;flex-direction:column;z-index:11;box-shadow:0 20px 60px rgba(0,0,0,.4)}
 .sheet.open,.sheet-bg.open{display:flex}
@@ -191,7 +191,7 @@ const COLD = ["Ex. Inspect.","Prob heat","Temp Corr.","ENG / Wing AI","De-Ice","
 const AFTER_LND = ["AI, Flaps 15","Trim 5"];
 const FIELDS = [
   ["flt","Flight #","text"],["ftime","Flight Time","text"],["eobt","EOBT","num"],["ctot","CTOT","num"],["dcl","DCL time","num"],
-  ["tail","TAIL #","text"],["ism","ISM","text"],["depfrq","Dep FRQ","num"],["tob","TOB","num"]
+  ["tail","TAIL #","text"],["ism","ISM","text","span2"],["depfrq","Dep FRQ","num"],["tob","TOB","num"]
 ];
 const DEFAULT_WINTER = "COLD WEATHER – EXPANDED\n\n[Placeholder – tap Edit and paste the company cold weather procedure]\n\nEx. Inspect.\n  - \n\nProb heat\n  - \n\nTemp Corr.\n  - \n\nENG / Wing AI\n  - \n\nDe-Ice\n  - \n\nRun-Up\n  - \n\nFC & Flaps\n  - \n\nPre-TO chk\n  - \n\nAFTER LANDING\n  - AI, Flaps 15\n  - Trim 5";
 
@@ -328,14 +328,47 @@ function sketchCard(L){
   let ctx, drawing=false, last=null;
   function size(){ const r=c.getBoundingClientRect(); if(!r.width) return; const dpr=window.devicePixelRatio||1; c.width=r.width*dpr; c.height=r.height*dpr; ctx=c.getContext("2d"); ctx.scale(dpr,dpr); draw(); }
   function draw(){ if(!ctx) return; ctx.clearRect(0,0,c.width,c.height); if(L.sketch){ const img=new Image(); img.onload=()=>{ const k=window.devicePixelRatio||1; ctx.drawImage(img,0,0,img.width/k,img.height/k); }; img.src=L.sketch; } }
-  const pos = e => { const r=c.getBoundingClientRect(); return [e.clientX-r.left, e.clientY-r.top]; };
-  c.addEventListener("pointerdown",e=>{ if(viewing) return; if(e.pointerType==="touch" && !e.isPrimary) return; drawing=true; last=pos(e); c.setPointerCapture(e.pointerId); });
-  c.addEventListener("pointermove",e=>{ if(!drawing) return; const p=pos(e);
-    ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue("--text"); ctx.lineCap="round"; ctx.lineJoin="round";
-    if(S.tool==="eraser"){ ctx.globalCompositeOperation="destination-out"; ctx.lineWidth=24; }
-    else { ctx.globalCompositeOperation="source-over"; ctx.lineWidth = e.pointerType==="pen" ? 1+ (e.pressure||.5)*2.5 : 2.5; }
-    ctx.beginPath(); ctx.moveTo(...last); ctx.lineTo(...p); ctx.stroke(); last=p; });
-  const end = ()=>{ if(!drawing) return; drawing=false; L.sketch=c.toDataURL("image/png"); save(); };
+  /* Pencil drawing: coalesced events (all 240Hz pencil samples, not one per frame), midpoint smoothing,
+     pressure-based width, palm rejection (fingers ignored while the pencil is in use), and Scribble blocked on the canvas. */
+  let rect=null, color="#fff", lastPen=0, pid=null, pts=[], lw=2.5;
+  const P = e => [e.clientX-rect.left, e.clientY-rect.top, e.pressure];
+  const width = (e,pr) => S.tool==="eraser" ? 26 : (e.pointerType==="pen" ? 0.8 + Math.pow(pr||0.5, 0.8)*3.2 : 2.5);
+  const block = e => { if(!viewing) e.preventDefault(); };
+  ["touchstart","touchmove"].forEach(t=>c.addEventListener(t, block, {passive:false}));
+  c.addEventListener("pointerdown",e=>{
+    if(viewing || drawing) return;
+    if(e.pointerType==="pen") lastPen=Date.now();
+    else if(Date.now()-lastPen<2000) return;          // palm / finger while writing
+    if(e.pointerType==="touch" && !e.isPrimary) return;
+    e.preventDefault();
+    rect=c.getBoundingClientRect(); color=getComputedStyle(document.documentElement).getPropertyValue("--text").trim();
+    drawing=true; pid=e.pointerId; c.setPointerCapture(pid);
+    ctx.globalCompositeOperation = S.tool==="eraser" ? "destination-out" : "source-over";
+    ctx.strokeStyle=color; ctx.fillStyle=color; ctx.lineCap="round"; ctx.lineJoin="round";
+    const p=P(e); pts=[p]; lw=width(e,p[2]);
+    ctx.beginPath(); ctx.arc(p[0],p[1],lw/2,0,Math.PI*2); ctx.fill();   // a tap leaves a dot
+  });
+  c.addEventListener("pointermove",e=>{
+    if(!drawing || e.pointerId!==pid) return;
+    if(e.pointerType==="pen") lastPen=Date.now();
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for(const ce of (evs.length?evs:[e])){
+      const p=P(ce), a=pts[pts.length-1];
+      if(Math.hypot(p[0]-a[0],p[1]-a[1])<0.4) continue;
+      pts.push(p);
+      const w=width(ce,p[2]); lw = lw*0.6 + w*0.4;          // smooth width changes
+      ctx.lineWidth=lw;
+      if(pts.length<3){ ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(p[0],p[1]); ctx.stroke(); continue; }
+      const b=pts[pts.length-3];
+      // quadratic curve between midpoints -> smooth strokes without lag
+      ctx.beginPath(); ctx.moveTo((b[0]+a[0])/2,(b[1]+a[1])/2); ctx.quadraticCurveTo(a[0],a[1],(a[0]+p[0])/2,(a[1]+p[1])/2); ctx.stroke();
+    }
+  });
+  const end = e=>{ if(!drawing || (e && e.pointerId!==pid)) return;
+    const n=pts.length; if(n>=2){ const a=pts[n-2], p=pts[n-1]; ctx.beginPath(); ctx.moveTo((a[0]+p[0])/2,(a[1]+p[1])/2); ctx.lineTo(p[0],p[1]); ctx.stroke(); }
+    drawing=false; pid=null; pts=[]; ctx.globalCompositeOperation="source-over";
+    clearTimeout(c._sv); c._sv=setTimeout(()=>{ L.sketch=c.toDataURL("image/png"); save(); },150);   // don't encode PNG on every stroke
+  };
   c.addEventListener("pointerup",end); c.addEventListener("pointercancel",end);
   requestAnimationFrame(size);
   return card;
