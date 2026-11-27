@@ -144,6 +144,7 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .chip{border:1px solid var(--line);background:var(--panel);border-radius:18px;padding:8px 14px;min-height:40px;font-size:15px}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.pgrid.two{grid-template-columns:1fr 1fr}
 .pf{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--muted);font-weight:600}
 .pf input{background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px;font-size:17px;min-height:42px;width:100%}
 .paprev{position:sticky;top:0;background:var(--panel);display:flex;flex-direction:column;gap:8px}
@@ -452,7 +453,7 @@ function openSpeech(){
     b.append(head); if(body) b.append(body); return b;
   };
   build.append(
-    block(null,"פתיחה", el("div",{class:"pgrid"},
+    block(null,"פתיחה", el("div",{class:"pgrid two"},
       field("יעד",P.dest_he,v=>P.dest_he=v,{ph:"רומא"}), field("Destination",P.dest_en,v=>P.dest_en=v,{dir:"ltr",ph:"Rome"}),
       field("קצין ראשון",P.fo_he,v=>P.fo_he=v), field("First Officer",P.fo_en,v=>P.fo_en=v,{dir:"ltr"}))),
     block("apology","התנצלות על האיחור", chips(PA.apology,i=>P.apology===i,i=>P.apology=i)),
