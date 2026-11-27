@@ -59,7 +59,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;overflow:hi
 .f input{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px;font-size:18px;font-variant-numeric:tabular-nums;min-height:44px}
 .f input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .span2{grid-column:span 2}
-.flow{flex:1;min-height:0;overflow-y:auto;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 28px);mask-image:linear-gradient(to bottom,transparent 0,#000 28px);display:flex;flex-direction:column;gap:6px;padding:2px 2px 40vh;margin:0 -2px;overscroll-behavior:contain}
+.flow{flex:1;min-height:0;overflow-y:auto;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 28px);mask-image:linear-gradient(to bottom,transparent 0,#000 28px);display:flex;flex-direction:column;gap:6px;padding:2px 2px 12px;margin:0 -2px;position:relative;overscroll-behavior:contain}
 .sep{flex:none;height:3px;background:var(--muted);opacity:.55;border-radius:2px;margin:6px 4px}
 .item.ms{border-width:2px;border-color:var(--muted);background:var(--panel)}
 .item.ms .lbl{font-weight:700}
@@ -117,8 +117,9 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 /* --- notes row: MEL + Special EFP --- */
 .notesrow{display:flex;gap:10px;align-items:stretch;flex-direction:row}
 .notesrow .f{flex:1}
-.efp{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:108px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:14px;font-weight:600;padding:8px}
-.efp .box{width:28px;height:28px;border:2px solid var(--muted);border-radius:7px;display:grid;place-items:center;font-weight:800}
+.melhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.efp{display:inline-flex;align-items:center;gap:8px;height:36px;border:1px solid var(--line);border-radius:18px;background:var(--panel2);font-size:14px;font-weight:600;padding:0 14px 0 8px}
+.efp .box{width:22px;height:22px;font-size:13px;border:2px solid var(--muted);border-radius:7px;display:grid;place-items:center;font-weight:800}
 .efp.on{border-color:var(--next);background:var(--nextBg);color:var(--next)}
 .efp.on .box{background:var(--next);border-color:var(--next);color:#000}
 /* --- scratch pad tools --- */
@@ -264,13 +265,13 @@ function renderMain(){
     const ag = el("div",{class:"wgrid"}); AFTER_LND.forEach(x=>ag.append(itemBtn(x,L.aft,false)));
     w.append(ag); col.append(w);
   }
-  const nc = el("div",{class:"card notes notesrow"});
+  const nc = el("div",{class:"card notes"});
+  const efp = el("button",{class:"efp"+(L.sefp?" on":""),onclick:()=>{ if(viewing) return; L.sefp=!L.sefp; save(); renderMain(); }},
+    el("span",{class:"box"}, L.sefp?"✓":""), el("span",{},"Special EFP"));
   [["mel","MEL / Supp."]].forEach(([k,lab])=>{
-    nc.append(el("div",{class:"f"}, el("label",{},lab),
+    nc.append(el("div",{class:"f"}, el("div",{class:"melhead"}, el("label",{},lab), efp),
       el("textarea",{autocapitalize:"characters",autocorrect:"off",spellcheck:"false",oninput:e=>{L.notes[k]=e.target.value; save();}}, L.notes[k]||"")));
   });
-  nc.append(el("button",{class:"efp"+(L.sefp?" on":""),onclick:()=>{ if(viewing) return; L.sefp=!L.sefp; save(); renderMain(); }},
-    el("span",{class:"box"}, L.sefp?"✓":""), el("span",{},"Special EFP")));
   col.append(nc);
   col.append(sketchCard(L));
   grid.append(col);
@@ -300,7 +301,7 @@ function renderFlow(animate){
   requestAnimationFrame(()=>{
     const n = fl.querySelector("#nextItem");
     // keep one or two finished rows visible above the next item
-    const target = n ? Math.max(0, n.offsetTop - fl.offsetTop - 84) : fl.scrollHeight;
+    const target = n ? Math.max(0, n.getBoundingClientRect().top - fl.getBoundingClientRect().top + fl.scrollTop - 84) : fl.scrollHeight;
     if(animate) fl.scrollTo({top:target, behavior:"smooth"}); else fl.scrollTop = target;
   });
 }
@@ -398,7 +399,7 @@ function joinList(arr, lang){
 /* Build the speech as paragraphs of [text | {blank:value}] pieces, so empty blanks show as ____ */
 function buildPA(L, lang){
   const P=paOf(L), he=lang==="he", B=v=>({blank:(v||"").trim()});
-  const t=parseDur(L.f.ftime), ism=he?(L.f.ism||""):(P.ism_en||L.f.ism||"");
+  const t=parseDur(L.f.ftime), ism=L.f.ism||"";
   const out=[];
   if(he){
     out.push(["נוסעים יקרים, שלום וברוכים הבאים לטיסת אל על ל",B(P.dest_he),"."]);
@@ -412,7 +413,7 @@ function buildPA(L, lang){
     out.push(["אני רוצה להודות לכם שבחרתם לטוס באל על ולאחל לכולנו טיסה נעימה."]);
   } else {
     out.push(["Dear passengers, welcome aboard this EL AL flight to ",B(P.dest_en),"."]);
-    out.push(["From the flight deck, this is the captain speaking. My name is Yuval Niv, and with me is First Officer ",B(P.fo_en),"."]);
+    out.push(["From the flight deck, this is the captain speaking. My name is Yuval Niv, and with me is First Officer ",B(P.fo_he),"."]);
     if(P.on.apology) out.push(["First, I would like to apologize for the delay, which was caused by "+PA.apology[P.apology].en+"."]);
     if(P.on.ready) out.push(["We are making our final preparations and will be ready to depart shortly."]);
     if(P.on.waiting && P.waiting.length) out.push(["We are currently waiting "+joinList(P.waiting.slice().sort().map(i=>PA.waiting[i].en),"en")+", and I hope we will be on our way shortly."]);
@@ -455,7 +456,7 @@ function openSpeech(){
   build.append(
     block(null,"פתיחה", el("div",{class:"pgrid two"},
       field("יעד",P.dest_he,v=>P.dest_he=v,{ph:"רומא"}), field("Destination",P.dest_en,v=>P.dest_en=v,{dir:"ltr",ph:"Rome"}),
-      field("קצין ראשון",P.fo_he,v=>P.fo_he=v), field("First Officer",P.fo_en,v=>P.fo_en=v,{dir:"ltr"}))),
+      field("קצין ראשון",P.fo_he,v=>P.fo_he=v))),
     block("apology","התנצלות על האיחור", chips(PA.apology,i=>P.apology===i,i=>P.apology=i)),
     block("ready","הכנות אחרונות – יוצאים בקרוב"),
     block("waiting","ממתינים ל… (אפשר לבחור כמה)", chips(PA.waiting,i=>P.waiting.includes(i),i=>{ const k=P.waiting.indexOf(i); if(k>=0) P.waiting.splice(k,1); else P.waiting.push(i); })),
@@ -464,8 +465,7 @@ function openSpeech(){
     block(null,"זמן טיסה וצוות", el("div",{},
       el("div",{class:"pgrid"},
         field("Flight Time",L.f.ftime,v=>L.f.ftime=v,{dir:"ltr",ph:"2:45"}),
-        field("ISM",L.f.ism,v=>L.f.ism=v),
-        field("ISM (English)",P.ism_en,v=>P.ism_en=v,{dir:"ltr",ph:"if different"})),
+        field("ISM",L.f.ism,v=>L.f.ism=v)),
       chips(["מנהל","מנהלת"],i=>(i===1)===!!P.ismF,i=>P.ismF=i===1)))
   );
   const seg=el("div",{class:"seg"}, ...[["he","עברית"],["en","English"]].map(([k,l])=>el("button",{class:"btn"+(S.speechLang===k?" primary":""),onclick:e=>{ S.speechLang=k; seg.querySelectorAll(".btn").forEach(x=>x.classList.toggle("primary",x===e.currentTarget)); refresh(); }},l)));
