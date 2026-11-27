@@ -487,19 +487,16 @@ function openSpeech(){
     b.append(head); if(body) b.append(body); return b;
   };
   build.append(
-    block(null,"פתיחה", el("div",{class:"pgrid two"},
+    block(null,"פרטי הטיסה", el("div",{class:"pgrid two"},
       field("יעד",P.dest_he,v=>P.dest_he=v,{ph:"רומא"}), field("Destination",P.dest_en,v=>P.dest_en=v,{dir:"ltr",ph:"Rome"}),
-      field("קצין ראשון",P.fo_he,v=>P.fo_he=v))),
+      field("קצין ראשון",P.fo_he,v=>P.fo_he=v), field("מנהל/ת שירות (ISM)",L.f.ism,v=>L.f.ism=v),
+      field("זמן טיסה",L.f.ftime,v=>L.f.ftime=v,{dir:"ltr",ph:"2:45"}),
+      el("div",{class:"pf"}, el("span",{},"מנהל / מנהלת"), chips(["מנהל","מנהלת"],i=>(i===1)===!!P.ismF,i=>P.ismF=i===1)))),
     block("apology","התנצלות על האיחור", chips(PA.apology,i=>P.apology===i,i=>P.apology=i)),
     block("ready","הכנות אחרונות – יוצאים בקרוב"),
     block("waiting","ממתינים ל… (אפשר לבחור כמה)", chips(PA.waiting,i=>P.waiting.includes(i),i=>{ const k=P.waiting.indexOf(i); if(k>=0) P.waiting.splice(k,1); else P.waiting.push(i); })),
     block("congestion","עומס – המתנה לאישור יציאה", el("div",{}, chips(PA.congestion,i=>P.congestion===i,i=>P.congestion=i),
       el("div",{class:"pgrid"}, field("דקות המתנה",P.delay,v=>P.delay=v,{num:true,dir:"ltr",ph:"20"})))),
-    block(null,"זמן טיסה וצוות", el("div",{},
-      el("div",{class:"pgrid"},
-        field("Flight Time",L.f.ftime,v=>L.f.ftime=v,{dir:"ltr",ph:"2:45"}),
-        field("ISM",L.f.ism,v=>L.f.ism=v)),
-      chips(["מנהל","מנהלת"],i=>(i===1)===!!P.ismF,i=>P.ismF=i===1)))
   );
   const seg=el("div",{class:"seg"}, ...[["he","עברית"],["en","English"]].map(([k,l])=>el("button",{class:"btn"+(S.speechLang===k?" primary":""),onclick:e=>{ S.speechLang=k; seg.querySelectorAll(".btn").forEach(x=>x.classList.toggle("primary",x===e.currentTarget)); refresh(); }},l)));
   const readBtn=el("button",{class:"btn",onclick:()=>{ wrap.classList.toggle("reading"); readBtn.textContent=wrap.classList.contains("reading")?"Edit":"Read"; }},"Read");
