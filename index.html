@@ -117,6 +117,7 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 /* --- notes row: MEL + Special EFP --- */
 .notesrow{display:flex;gap:10px;align-items:stretch;flex-direction:row}
 .notesrow .f{flex:1}
+.pills{display:flex;gap:8px}
 .melhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .efp{display:inline-flex;align-items:center;gap:8px;height:36px;border:1px solid var(--line);border-radius:18px;background:var(--panel2);font-size:14px;font-weight:600;padding:0 14px 0 8px}
 .efp .box{width:22px;height:22px;font-size:13px;border:2px solid var(--muted);border-radius:7px;display:grid;place-items:center;font-weight:800}
@@ -351,8 +352,9 @@ function renderMain(){
     w.append(ag); col.append(w);
   }
   const nc = el("div",{class:"card notes"});
-  const efp = el("button",{class:"efp"+(L.sefp?" on":""),onclick:()=>{ if(viewing) return; L.sefp=!L.sefp; save(); renderMain(); }},
-    el("span",{class:"box"}, L.sefp?"✓":""), el("span",{},"Special EFP"));
+  const pill = (key,label) => el("button",{class:"efp"+(L[key]?" on":""),onclick:()=>{ if(viewing) return; L[key]=!L[key]; save(); renderMain(); }},
+    el("span",{class:"box"}, L[key]?"✓":""), el("span",{},label));
+  const efp = el("div",{class:"pills"}, pill("melopt","MEL in OPT"), pill("sefp","Special EFP"));
   [["mel","MEL / Supp."]].forEach(([k,lab])=>{
     nc.append(el("div",{class:"f"}, el("div",{class:"melhead"}, el("label",{},lab), efp),
       el("textarea",{autocapitalize:"characters",autocorrect:"off",spellcheck:"false",oninput:e=>{L.notes[k]=e.target.value; save();}}, L.notes[k]||"")));
