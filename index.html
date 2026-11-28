@@ -172,11 +172,13 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .apt{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
 .apttabs{flex:none}
 .apttabs .chip.brief:not(.on){border-color:var(--next);color:var(--next)}
-.aptpane{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:12px 16px}
-.aptlist{margin:0;padding-left:20px;font-size:16px;line-height:1.4}
-.aptlist.cols{columns:2;column-gap:32px}
-.aptlist>li{break-inside:avoid;margin:0 0 8px}
-.aptlist ul{margin:4px 0 0;padding-left:20px;font-size:15px;color:var(--text)}
+.aptpane{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:14px 22px 20px}
+.apth{margin:0 0 10px;font-size:22px;font-weight:700;letter-spacing:-.01em}
+.aptlist{margin:0;padding-left:22px;font-size:17px;line-height:1.5;max-width:1000px;color:var(--text)}
+.aptlist>li{margin:0 0 5px;padding-left:2px}
+.aptlist li::marker{color:var(--muted)}
+.aptlist b{font-weight:700;color:var(--text)}
+.aptlist ul{margin:3px 0 6px;padding-left:24px;list-style:circle;font-size:16px}
 .aptlist ul li{margin:2px 0}
 .aptedit{display:flex;flex-direction:column;gap:10px;height:100%}
 .aptcodes{display:grid;grid-template-columns:110px 120px 1fr;gap:8px}
@@ -823,7 +825,7 @@ $("#winterBtn").onclick=()=>{ S.winter=!S.winter; save(); render(); };
    it is kept in IndexedDB on the iPad and rendered by departure phase. */
 $("#melBtn").onclick=()=>openMEL();
 $("#melFile").addEventListener("change",async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return;
-  try{ const k=await importPrivate(f); if(k==="mel") openMEL(); else if(k==="airports"){ if(aptPending&&aptFind(aptPending.v)) openAirport(aptPending.v,aptPending.role); else toast("קובץ השדות נטען ("+Object.keys(APTS).length+" שדות)."); } else openFleet(fleetTail); }
+  try{ const k=await importPrivate(f); if(k==="mel") openMEL(); else if(k==="airports"){ if(aptPending&&aptFind(aptPending.v)) openAirport(aptPending.v,aptPending.role); else toast("קובץ השדות נטען ("+Object.keys(APTS).length+" שדות)."); if(aptImported&&aptImported.skipped.length) toast("לא זוהה קוד שדה בכותרת של: "+aptImported.skipped.join(", ")); aptImported=null; } else openFleet(fleetTail); }
   catch(err){ toast("הקובץ שנבחר אינו קובץ של האפליקציה (mel-737.json, fleet-737.json או airports-737.json)."); } });
 /* ---------- Airport notes (Yuval's own notes; kept only on the iPad, keyed by ICAO, found by IATA or ICAO) ---------- */
 let APTS={};
@@ -831,14 +833,15 @@ const aptAll = async()=>{ try{ return (await idb("readonly",st=>st.get("airports
 const aptSave = async(all)=>{ APTS=all; await idb("readwrite",st=>st.put(all,"airports")); };
 (async()=>{ APTS=await aptAll(); if(Object.keys(APTS).length) render(); })();
 const aptCode = v => { const c=(v||"").toUpperCase().replace(/[^A-Z]/g,""); return /^[A-Z]{3,4}$/.test(c)?c:null; };
-const aptFind = v => { const c=aptCode(v); if(!c) return null; return Object.values(APTS).find(a=>a.icao===c||a.iata===c)||null; };
+const aptFind = v => { const c=aptCode(v); if(!c) return null; const alt=IATA_ICAO[c]||ICAO_IATA[c]||"#";
+  return Object.values(APTS).find(a=>a.icao===c||a.iata===c||a.icao===alt||a.iata===alt)||null; };
 /* Text format, as Yuval writes it: a line that is not a bullet is a section heading; "* " bullets, indented bullets nest. */
 function aptParse(text){
   const secs=[]; let cur=null;
   text.replace(/\r/g,"").split("\n").forEach(line=>{
     if(!line.trim()) return;
     const m=line.match(/^(\s*)[*\-•◦▪]\s+(.*)$/);
-    if(!m){ cur={title:line.trim().replace(/:$/,""), items:[]}; secs.push(cur); return; }
+    if(!m){ cur={title:line.trim().replace(/\*\*/g,"").trim().replace(/:$/,""), items:[]}; secs.push(cur); return; }
     if(!cur){ cur={title:"Notes",items:[]}; secs.push(cur); }
     const lvl=m[1].replace(/\t/g,"   ").length>=2?1:0;
     if(lvl && cur.items.length) cur.items[cur.items.length-1].sub.push(m[2].trim());
@@ -853,8 +856,66 @@ function aptOrder(secs, role){
     return arr&&short?0: arr?1: /general/.test(t)?2: /fleet/.test(t)?3: dep&&short?5: dep?6: 4; };
   return secs.map((s,i)=>({s,i})).sort((a,b)=>rank(a.s.title)-rank(b.s.title)||a.i-b.i).map(x=>x.s);
 }
+// "**bold**" in the stored text -> <b>
+const aptInline = t => t.split(/\*\*(.+?)\*\*/).map((x,i)=>i%2?el("b",{},x):x).filter(x=>x!=="");
+/* Apple Notes HTML (paste on iPad, or the Mac export script) -> the stored text format, keeping bold. */
+function notesToText(html){
+  const doc=new DOMParser().parseFromString(html,"text/html"), out=[];
+  const isBold=c=>/^(B|STRONG)$/.test(c.tagName)||/font-weight:\s*(bold|[6-9]00)/i.test(c.getAttribute("style")||"");
+  const wrap=t=>{ const m=t.match(/^(\s*)([\s\S]*?)(\s*)$/); return m[2]?m[1]+"**"+m[2]+"**"+m[3]:t; };
+  const inline=n=>{ let s=""; n.childNodes.forEach(c=>{ if(c.nodeType===3) s+=c.textContent.replace(/\s+/g," ");
+      else if(c.nodeType===1){ if(/^(UL|OL)$/.test(c.tagName)) return; if(c.tagName==="BR"){ s+="\n"; return; }
+        const t=inline(c); s+=isBold(c)?wrap(t.replace(/\*\*/g,"")):t; } }); return s.replace(/\*\*\*\*/g,"").replace(/\*\*(\s+)\*\*/g,"$1"); };
+  // Apple Notes nests a sub-list as a sibling <ul> inside the parent <ul>; other editors put it inside the <li>
+  const list=(ul,d)=>[...ul.children].forEach(li=>{ if(/^(UL|OL)$/.test(li.tagName)) return list(li,d+1); if(li.tagName!=="LI") return;
+      const t=inline(li).replace(/\n/g," ").trim(); if(t) out.push("   ".repeat(d)+"* "+t);
+      [...li.children].filter(c=>/^(UL|OL)$/.test(c.tagName)).forEach(u=>list(u,d+1)); });
+  const block=n=>{
+    if(/^(UL|OL)$/.test(n.tagName)) return list(n,0);
+    if([...n.children].some(c=>/^(UL|OL|DIV|P|H\d)$/.test(c.tagName))) return [...n.childNodes].forEach(c=>{ if(c.nodeType===1) block(c); else if(c.textContent.trim()) out.push("* "+c.textContent.trim()); });
+    inline(n).split("\n").map(x=>x.trim()).filter(Boolean).forEach(t=>{
+      const head=/^H\d$/.test(n.tagName)||/^\*\*[^*]+\*\*:?$/.test(t);
+      if(head){ out.push(""); out.push(t.replace(/\*\*/g,"").trim()); out.push(""); } else out.push("* "+t); });
+  };
+  [...doc.body.children].forEach(block);
+  return out.join("\n").replace(/\n{3,}/g,"\n\n").trim();
+}
+// Codes for the network, so a note titled only "MAD" is also found by LEMD (and the other way round).
+const IATA_ICAO = Object.fromEntries(("TLV LLBG ETM LLER ATH LGAV SKG LGTS HER LGIR RHO LGRP CFU LGKR CHQ LGSA JMK LGMK JTR LGSR KGS LGKO LCA LCLK PFO LCPH "+
+  "IST LTFM SAW LTFJ AYT LTAI ADB LTBJ DLM LTBS BJV LTFE ESB LTAC FCO LIRF CIA LIRA MXP LIMC LIN LIML BGY LIME VCE LIPZ TSF LIPH NAP LIRN BLQ LIPE CTA LICC PMO LICJ "+
+  "PSA LIRP FLR LIRQ BRI LIBD OLB LIEO CAG LIEE TRN LIMF VRN LIPX GOA LIMJ NCE LFMN CDG LFPG ORY LFPO MRS LFML LYS LFLL BOD LFBD TLS LFBO BSL LFSB GVA LSGG ZRH LSZH "+
+  "MAD LEMD BCN LEBL AGP LEMG PMI LEPA IBZ LEIB VLC LEVC ALC LEAL SVQ LEZL BIO LEBB LIS LPPT OPO LPPR FAO LPFR LHR EGLL LGW EGKK LTN EGGW STN EGSS MAN EGCC BHX EGBB "+
+  "EDI EGPH GLA EGPF DUB EIDW AMS EHAM EIN EHEH BRU EBBR CRL EBCI LUX ELLX FRA EDDF MUC EDDM BER EDDB DUS EDDL HAM EDDH STR EDDS CGN EDDK NUE EDDN LEJ EDDP HAJ EDDV "+
+  "VIE LOWW SZG LOWS INN LOWI PRG LKPR BUD LHBP WAW EPWA WMI EPMO KRK EPKK KTW EPKT GDN EPGD WRO EPWR POZ EPPO BTS LZIB OTP LROP CLJ LRCL IAS LRIA SBZ LRSB TSR LRTR "+
+  "SOF LBSF VAR LBWN BOJ LBBG BEG LYBE TIV LYTV TGD LYPG ZAG LDZA SPU LDSP DBV LDDU LJU LJLJ SJJ LQSA SKP LWSK OHD LWOH TIA LATI MLA LMML CPH EKCH ARN ESSA GOT ESGG "+
+  "OSL ENGM HEL EFHK RIX EVRA VNO EYVI KUN EYKA TLL EETN KIV LUKK KBP UKBB ODS UKOO TBS UGTB BUS UGSB KUT UGKO EVN UDYZ GYD UBBB TAS UTTT SKD UTSS DXB OMDB DWC OMDW "+
+  "AUH OMAA SHJ OMSJ BAH OBBI DOH OTHH RAK GMMX CMN GMMN TNG GMTT CAI HECA SSH HESH HRG HEGN AMM OJAI AQJ OJAQ LED ULLI SVO UUEE VKO UUWW DME UUDD MSQ UMMS")
+  .match(/[A-Z]{3} [A-Z]{4}/g).map(x=>x.split(" ")));
+const ICAO_IATA = Object.fromEntries(Object.entries(IATA_ICAO).map(([a,b])=>[b,a]));
+function aptCodesFrom(title){
+  const T=(title||"").toUpperCase(), toks=T.match(/\b[A-Z]{3,4}\b/g)||[];
+  // a code we do not know is accepted only when the title is nothing but codes ("XYZ" or "XYZ / ABCD")
+  const onlyCodes=/^[\sA-Z\/\-–|·,]*$/.test(T) && T.replace(/[^A-Z]/g,"").length===toks.join("").length;
+  const ok=t=>IATA_ICAO[t]||ICAO_IATA[t]||onlyCodes;
+  let iata=toks.find(t=>t.length===3&&ok(t))||"", icao=toks.find(t=>t.length===4&&ok(t))||"";
+  if(iata&&!icao) icao=IATA_ICAO[iata]||""; if(icao&&!iata) iata=ICAO_IATA[icao]||"";
+  return {iata,icao};
+}
+// Several notes at once, from the Mac export script (kind pad737-notes-html)
+async function importNotes(d){
+  const all=await aptAll(), skipped=[]; let n=0;
+  d.notes.forEach(x=>{
+    const c=aptCodesFrom(x.name); const key=c.icao||c.iata; if(!key){ skipped.push(x.name); return; }
+    const text=notesToText(x.html);
+    // the note title ("MAD") becomes an empty section and is dropped by aptParse
+    Object.keys(all).forEach(k=>{ if(k!==key&&(all[k].iata&&all[k].iata===c.iata)) delete all[k]; });
+    all[key]={icao:c.icao, iata:c.iata, name:(all[key]&&all[key].name)||"", text, updated:x.modified||new Date().toISOString()}; n++;
+  });
+  await aptSave(all); render();
+  return {n, skipped};
+}
 let aptTab={};
-let aptPending=null;
+let aptPending=null, aptImported=null;
 const aptLoadBtn=(v,role)=>el("button",{class:"btn",onclick:()=>{ aptPending={v,role}; $("#melFile").click(); }},"טען קובץ שדות");
 function openAirport(v, role){
   const a=aptFind(v);
@@ -862,12 +923,13 @@ function openAirport(v, role){
   $("#sheet").classList.add("wide");
   if(!a) return aptEdit({iata:aptCode(v)&&aptCode(v).length===3?aptCode(v):"", icao:aptCode(v)&&aptCode(v).length===4?aptCode(v):"", name:"", text:""}, role, v);
   const secs=aptOrder(aptParse(a.text), role);
-  const key=a.icao+"."+role; let cur=Math.min(aptTab[key]||0, secs.length-1);
+  const key=(a.icao||a.iata)+"."+role; let cur=Math.min(aptTab[key]||0, secs.length-1);
   const body=el("div",{class:"apt"});
   const tabs=el("div",{class:"chips apttabs"}), pane=el("div",{class:"aptpane"});
   const show=i=>{ cur=i; aptTab[key]=i; tabs.querySelectorAll(".chip").forEach((c,j)=>c.classList.toggle("on",j===i));
     const sc=secs[i]; pane.innerHTML="";
-    pane.append(el("ul",{class:"aptlist"+(sc.items.length>8?" cols":"")}, ...sc.items.map(it=>el("li",{}, it.x, it.sub.length?el("ul",{}, ...it.sub.map(x=>el("li",{},x))):""))));
+    pane.append(el("h2",{class:"apth"}, sc.title),
+      el("ul",{class:"aptlist"}, ...sc.items.map(it=>el("li",{}, ...aptInline(it.x), it.sub.length?el("ul",{}, ...it.sub.map(x=>el("li",{},...aptInline(x)))):""))));
     pane.scrollTop=0; };
   secs.forEach((sc,i)=>tabs.append(el("button",{class:"chip"+(/short/i.test(sc.title)?" brief":""),onclick:()=>show(i)}, sc.title)));
   body.append(tabs, pane,
@@ -884,17 +946,24 @@ function aptEdit(a, role, v){
   const iata=inp("IATA (MAD)",a.iata,3), icao=inp("ICAO (LEMD)",a.icao,4), name=inp("Name (Madrid)",a.name);
   name.setAttribute("autocapitalize","words");
   const ta=el("textarea",{class:"apttext",spellcheck:"false",placeholder:"General\n\n* ...\n\nArrival\n\n* ...\n   * ...\n\nShort Arrival Brief:\n\n* ..."}, a.text||"");
+  ta.addEventListener("paste",e=>{ const h=e.clipboardData&&e.clipboardData.getData("text/html"); if(!h) return;
+    e.preventDefault(); let t=notesToText(h);
+    const first=t.split("\n")[0].replace(/^\* /,""), c=aptCodesFrom(first.replace(/\*\*/g,""));
+    if((c.iata||c.icao) && first.length<40){ t=t.split("\n").slice(1).join("\n").trim(); if(!iata.value) iata.value=c.iata; if(!icao.value) icao.value=c.icao; }
+    ta.setRangeText(t, ta.selectionStart, ta.selectionEnd, "end"); });
+  const fill=()=>{ const c=aptCodesFrom(iata.value+" "+icao.value); if(!icao.value&&c.icao) icao.value=c.icao; if(!iata.value&&c.iata) iata.value=c.iata; };
+  iata.addEventListener("change",fill); icao.addEventListener("change",fill);
   const saveBtn=el("button",{class:"btn primary",onclick:async()=>{
-    const I=aptCode(icao.value), T=aptCode(iata.value);
-    if(!I||I.length!==4){ toast("צריך קוד ICAO בן 4 אותיות."); return; }
-    const all=await aptAll(); if(a.icao && a.icao!==I) delete all[a.icao];
-    all[I]={icao:I, iata:T&&T.length===3?T:"", name:name.value.trim(), text:ta.value, updated:new Date().toISOString()};
-    await aptSave(all); openAirport(v&&aptFind(v)?v:I, role); }},"שמירה");
-  const del=a.icao&&APTS[a.icao] ? el("button",{class:"btn danger",onclick:()=>confirmBox("Delete notes for "+a.icao+"?",[["Cancel",()=>{}],["Delete",async()=>{ const all=await aptAll(); delete all[a.icao]; await aptSave(all); closeSheet(); },"danger"]])},"מחיקה") : "";
-  openSheet(a.icao&&APTS[a.icao] ? "Edit "+a.icao : "New airport", el("div",{class:"aptedit",dir:"ltr"},
+    fill(); const I=aptCode(icao.value), T=aptCode(iata.value), ic=I&&I.length===4?I:"", ia=T&&T.length===3?T:"";
+    if(!ic&&!ia){ toast("צריך קוד IATA או ICAO."); return; }
+    const key=ic||ia, all=await aptAll(); const old=a.icao||a.iata; if(old && old!==key) delete all[old];
+    all[key]={icao:ic, iata:ia, name:name.value.trim(), text:ta.value, updated:new Date().toISOString()};
+    await aptSave(all); openAirport(v&&aptFind(v)?v:key, role); }},"שמירה");
+  const akey=a.icao||a.iata; const del=akey&&APTS[akey] ? el("button",{class:"btn danger",onclick:()=>confirmBox("Delete notes for "+akey+"?",[["Cancel",()=>{}],["Delete",async()=>{ const all=await aptAll(); delete all[akey]; await aptSave(all); closeSheet(); },"danger"]])},"מחיקה") : "";
+  openSheet(akey&&APTS[akey] ? "Edit "+akey : "New airport", el("div",{class:"aptedit",dir:"ltr"},
     el("div",{class:"aptcodes"}, iata, icao, name),
     ta,
-    el("p",{class:"hint",dir:"rtl"},"מדביקים את ההערות כמו שהן: שורה בלי כוכבית היא כותרת סעיף (General, Arrival, Short Arrival Brief…), שורות עם * הן סעיפים, ו-* עם רווח בתחילת השורה הוא תת-סעיף."),
+    el("p",{class:"hint",dir:"rtl"},"מעתיקים את כל הפתק מ-Notes ומדביקים כאן: הכותרות, הסעיפים, תתי-הסעיפים וההדגשות נשמרים. בטקסט עצמו **מילה** היא הדגשה, שורה בלי כוכבית היא כותרת סעיף, * הוא סעיף ו-* עם רווח לפניו הוא תת-סעיף."),
     el("div",{class:"row"}, saveBtn, del, el("span",{style:"flex:1"}), aptLoadBtn(v,role))));
 }
 function aptExport(){
@@ -915,6 +984,7 @@ function tailKey(v){
 async function importPrivate(f){
   const d=JSON.parse(await f.text());
   if(d.kind==="pad737-mel"){ await idb("readwrite",st=>st.put(d,"mel")); return "mel"; }
+  if(d.kind==="pad737-notes-html"){ const r=await importNotes(d); aptImported=r; return "airports"; }
   if(d.kind==="pad737-airports"){ const cur=await aptAll(); Object.assign(cur,d.airports); await aptSave(cur); render(); return "airports"; }
     if(d.kind==="pad737-fleet"){ await idb("readwrite",st=>st.put(d,"fleet")); FLEET=d; render(); return "fleet"; }
   throw 0;
