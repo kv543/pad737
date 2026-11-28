@@ -160,6 +160,22 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .wcell{display:flex;gap:4px;min-width:0}
 .wcell .item{flex:1;min-width:0}
 .wgrid .item{padding-right:4px}
+.tailrow{position:relative}
+.tailrow input{padding-right:40px}
+.tailinfo{position:absolute;right:2px;top:2px;bottom:2px;width:38px;border:none;background:none;color:var(--accent);font-size:21px;display:grid;place-items:center}
+.tailinfo[hidden]{display:none}
+.fl{display:flex;flex-direction:column;gap:10px}
+.flgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;align-items:start}
+.flg{border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:8px 12px}
+.flg h4{margin:0 0 4px;font-size:12px;letter-spacing:.05em;color:var(--muted);text-transform:uppercase}
+.flr{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--line);font-size:15px}
+.flr:first-of-type{border-top:none}
+.flr b{font-weight:700;text-align:right}
+.flr b.no{color:var(--muted);font-weight:400}
+.flr.diff b{color:var(--next)}
+.flr span{unicode-bidi:plaintext}
+.flr.diff span::before{content:"● ";color:var(--next)}
+.fldot{color:var(--next)}
 .info{flex:none;align-self:stretch;display:grid;place-items:center;width:38px;margin:-6px 0;border-left:1px solid var(--line);color:var(--winter);font-size:20px}
 .docsheet{position:fixed;left:0;right:0;top:calc(max(env(safe-area-inset-top), 24px) + 14px);bottom:0;z-index:12;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;display:flex;flex-direction:column;visibility:hidden;transform:translateY(100%);transition:transform .2s,visibility 0s .2s;box-shadow:0 -10px 40px rgba(0,0,0,.4)}
 .docsheet.open{visibility:visible;transform:none;transition:transform .2s}
@@ -305,6 +321,12 @@ function renderMain(){
     const inp = el("input",{value:L.f[k]||"", autocomplete:"off", autocorrect:"off", autocapitalize:"characters", spellcheck:"false",
       inputmode: type==="num"?"decimal":"text",
       oninput:e=>{L.f[k]=e.target.value; save(); if(k==="flt") renderTabs();}});
+    if(k==="tail"){
+      const ib=el("button",{class:"tailinfo","aria-label":"Aircraft configuration",onclick:()=>openFleet(L.f.tail)},"ⓘ");
+      const sync=()=>{ ib.hidden=!tailKey(L.f.tail); };
+      inp.addEventListener("input",sync); sync();
+      fg.append(el("div",{class:"f "+(cls||"")}, el("label",{},lab), el("div",{class:"tailrow"}, inp, ib)));
+    } else
     fg.append(el("div",{class:"f "+(cls||"")}, el("label",{},lab), inp));
   });
   fc.append(fg); m.append(fc);
@@ -775,8 +797,52 @@ $("#winterBtn").onclick=()=>{ S.winter=!S.winter; save(); render(); };
    it is kept in IndexedDB on the iPad and rendered by departure phase. */
 $("#melBtn").onclick=()=>openMEL();
 $("#melFile").addEventListener("change",async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return;
-  try{ const d=JSON.parse(await f.text()); if(d.kind!=="pad737-mel") throw 0; await idb("readwrite",st=>st.put(d,"mel")); openMEL(); }
-  catch(err){ toast("הקובץ שנבחר אינו קובץ ה-MEL של האפליקציה (mel-737.json)."); } });
+  try{ const k=await importPrivate(f); if(k==="mel") openMEL(); else openFleet(fleetTail); }
+  catch(err){ toast("הקובץ שנבחר אינו קובץ של האפליקציה (mel-737.json או fleet-737.json)."); } });
+/* ---------- Aircraft configuration differences (private import, like the MEL) ---------- */
+let FLEET=null;
+(async()=>{ try{ FLEET=await idb("readonly",st=>st.get("fleet")); }catch(e){} if(FLEET) render(); })();
+// "EKT", "4xekt", "4X-EKT" -> "4X-EKT". With no file loaded, any 3-letter tail still shows the icon (it offers the import).
+function tailKey(v){
+  const c=(v||"").toUpperCase().replace(/[^A-Z0-9]/g,"").replace(/^4X/,"");
+  if(!/^[A-Z]{3}$/.test(c)) return null;
+  if(!FLEET) return "4X-"+c;
+  return FLEET.tails["4X-"+c] ? "4X-"+c : null;
+}
+async function importPrivate(f){
+  const d=JSON.parse(await f.text());
+  if(d.kind==="pad737-mel"){ await idb("readwrite",st=>st.put(d,"mel")); return "mel"; }
+  if(d.kind==="pad737-fleet"){ await idb("readwrite",st=>st.put(d,"fleet")); FLEET=d; render(); return "fleet"; }
+  throw 0;
+}
+let fleetTail=null;
+function openFleet(v){
+  const t=tailKey(v); fleetTail=v;
+  $("#sheet").classList.add("wide");
+  if(!FLEET){
+    openSheet("Aircraft configuration", el("div",{class:"docempty",dir:"rtl"},
+      el("p",{},"טבלת הבדלי הקונפיגורציה עוד לא נטענה לאפליקציה."),
+      el("p",{class:"hint"},"טוענים פעם אחת את הקובץ fleet-737.json מ-Files. הוא נשמר רק באייפד הזה."),
+      el("button",{class:"btn primary",onclick:()=>$("#melFile").click()},"טען קובץ")));
+    return;
+  }
+  const vals=FLEET.tails[t], all=Object.values(FLEET.tails);
+  let i=0;
+  const grid=el("div",{class:"flgrid"});
+  FLEET.groups.forEach(g=>{
+    const box=el("div",{class:"flg"}, el("h4",{},g.title));
+    g.cols.forEach(c=>{
+      const k=i++, val=vals[k];
+      // most common value in the fleet for this column; differing values are marked
+      const cnt={}; all.forEach(r=>cnt[r[k]]=(cnt[r[k]]||0)+1);
+      const common=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
+      box.append(el("div",{class:"flr"+(val!==common?" diff":"")}, el("span",{},c), el("b",{class:/^(-|N\/A)$/.test(val)?"no":""},val==="-"?"—":val)));
+    });
+    grid.append(box);
+  });
+  openSheet(t+" · Configuration", el("div",{class:"fl"}, grid,
+    el("p",{class:"hint"},el("span",{class:"fldot"},"●")," = שונה מרוב הצי · "+FLEET.source+" · ", el("button",{class:"linkbtn",onclick:()=>$("#melFile").click()},"עדכון קובץ"))));
+}
 async function openMEL(){
   let d=null; try{ d=await idb("readonly",st=>st.get("mel")); }catch(e){}
   $("#sheet").classList.add("wide");
