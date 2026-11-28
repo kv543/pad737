@@ -172,6 +172,27 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .navrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .navlbl{font-size:12px;font-weight:700;color:var(--muted);min-width:44px}
 .pa.reading .panav{display:none}
+.sheet.wide{top:calc(max(env(safe-area-inset-top), 24px) + 6px);bottom:calc(8px + env(safe-area-inset-bottom));left:8px;right:8px;max-width:none;margin:0}
+.sheet.wide .hd{padding:8px 10px;align-items:flex-start}
+.sheet.wide .hd b{font-weight:400;font-size:inherit;min-width:0}
+.sheet.wide .bd{overflow:hidden;padding:10px 12px}
+.panav{padding:0;border:0;gap:6px}
+.panav .chip{min-height:34px;padding:5px 12px;font-size:14px}
+.navlbl{min-width:0;margin:0 6px 0 2px}
+.pa{height:100%;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:14px;align-items:stretch}
+.pabuild,.paprev{min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.pabuild{gap:6px;padding-bottom:12px}
+.pblock{padding:8px 10px;gap:6px}
+.phead{min-height:28px;font-size:15px}
+.pblock.fixed .phead{min-height:18px}
+.pgrid{gap:6px}
+.pf input{min-height:36px;padding:6px 8px;font-size:16px}
+.chip{min-height:34px;padding:5px 12px;font-size:14px}
+.paprev{position:static;gap:6px}
+.prevbar .btn{min-height:36px;padding:5px 12px}
+.paprev .speech{font-size:21px;line-height:1.45}
+.paprev .speech p{margin:0 0 8px}
+@media (max-width:820px){.sheet.wide .bd{overflow:auto}.pa{height:auto}}
 </style>
 </head>
 <body>
@@ -548,8 +569,7 @@ function paNav(){
   const go=id=>{ S.paMode=id; save(); openSpeech(); };
   const chip=(id,label)=>el("button",{class:"chip"+(cur===id?" on":""),onclick:()=>go(id)},label);
   return el("div",{class:"panav",dir:"rtl"},
-    el("div",{class:"navrow"}, chip("dep","✈︎ נאום יציאה")),
-    el("div",{class:"navrow"}, el("span",{class:"navlbl"},"קרקע"), ...ANN.filter(a=>a.g==="ground").map(a=>chip(a.id,a.title))),
+    el("div",{class:"navrow"}, chip("dep","✈︎ נאום יציאה"), el("span",{class:"navlbl"},"קרקע"), ...ANN.filter(a=>a.g==="ground").map(a=>chip(a.id,a.title))),
     el("div",{class:"navrow"}, el("span",{class:"navlbl"},"אוויר"), ...ANN.filter(a=>a.g==="air").map(a=>chip(a.id,a.title))));
 }
 function prevBar(wrap, refresh){
@@ -574,9 +594,9 @@ function openAnn(id){
   if(!a.fields && !a.choices) blk.append(el("p",{class:"hint"},"אין מה למלא – הכריזה מוכנה לקריאה."));
   build.append(blk);
   prevBox.append(prevBar(wrap, refresh), renderParas(buildAnn(L,a,S.speechLang),S.speechLang));
-  wrap.append(paNav(), build, prevBox);
+  wrap.append(build, prevBox);
   $("#sheet").classList.add("wide");
-  openSheet("Passenger PA", wrap);
+  openSheet("", wrap); $("#sheetTitle").append(paNav());
 }
 
 function openSpeech(){
@@ -613,9 +633,9 @@ function openSpeech(){
       el("div",{class:"pgrid"}, field("דקות המתנה",P.delay,v=>P.delay=v,{num:true,dir:"ltr",ph:"20"})))),
   );
   prevBox.append(prevBar(wrap, refresh), renderPAText(L,S.speechLang));
-  wrap.append(paNav(), build, prevBox);
+  wrap.append(build, prevBox);
   $("#sheet").classList.add("wide");
-  openSheet("Passenger PA", wrap);
+  openSheet("", wrap); $("#sheetTitle").append(paNav());
 }
 
 /* ---------- Winter doc ----------
