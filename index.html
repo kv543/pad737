@@ -168,6 +168,10 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .docbody{flex:1;min-height:0;position:relative;padding-bottom:env(safe-area-inset-bottom)}
 .docempty{max-width:520px;margin:12vh auto;text-align:center;font-size:18px;padding:0 16px}
 .docbody iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.panav{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.navrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.navlbl{font-size:12px;font-weight:700;color:var(--muted);min-width:44px}
+.pa.reading .panav{display:none}
 </style>
 </head>
 <body>
@@ -481,7 +485,102 @@ function renderPAText(L, lang){
   });
   return box;
 }
+/* ---------- Other announcements (Yuval's wording). [[c:key]] = choice, [[f:key]] = fill-in field ---------- */
+const ANN = [
+  {id:"slot", g:"ground", title:"עיכוב בגלל סלוט",
+   choices:{where:[{tag:"אירופה",he:"בשמי אירופה",en:"over Europe"},{tag:"נתב״ג",he:"בנתב״ג",en:"at Ben Gurion Airport"}]},
+   he:"נוסעים יקרים, עדכון מתא הטייסים: אנחנו כאמור מוכנים לצאת לדרכנו, אך בשל עומסי תעבורה [[c:where]], טרם קיבלנו אישור יציאה מהמגדל. אני מקווה שההמתנה תהיה קצרה, ונעדכן אתכם ברגע שיהיה לנו מידע נוסף. תודה רבה על הסבלנות.",
+   en:"Dear passengers, an update from the flight deck: We are fully ready to begin our journey, but due to traffic congestion [[c:where]], we have not yet received our departure clearance. I hope the wait will be short, and we will update you as soon as we know more. Thank you very much for your patience."},
+  {id:"loading", g:"ground", title:"עיכוב בהעמסה (נטלים)",
+   he:"נוסעים יקרים,\nבעקבות עיכובים בהעמסת המטוס שאינם באחריותנו, ההמראות מנתב״ג צפויות להתעכב.\nאנחנו מתנצלים על האיחור, שאינו בשליטת אל על, ופועלים בשיתוף הגורמים הרלוונטיים על מנת לצאת בהקדם האפשרי ולהביא אתכם ליעדכם, תוך הקפדה על הביטחון והבטיחות.",
+   en:"Dear Passengers,\nDue to delays in aircraft loading that are beyond our control, departures from Ben Gurion Airport are expected to be delayed.\nWe apologize for the inconvenience — the delay is not within EL AL’s control — and we are working together with the relevant parties to depart as soon as possible and bring you to your destination, with full attention to security and safety."},
+  {id:"tech", g:"ground", title:"תקלה – עיכוב / הורדת נוסעים",
+   choices:{act:[
+     {tag:"נעדכן בהמשך", he:"נעדכן אתכם כשיהיו לנו פרטים נוספים.", en:"We will update you as soon as we have further details."},
+     {tag:"הורדת נוסעים לטרמינל",
+      he:"בשלב זה אבקש מכולם לרדת מהמטוס ולחזור לטרמינל, עד להשלמת הטיפול בתקלה.\n\nנציגי החברה בשער יעדכנו אתכם ברגע שנוכל להתחיל מחדש את העלייה למטוס. אנא הקפידו לקחת איתכם את כל חפציכם האישיים.",
+      en:"At this time, I would like to ask everyone to return to the terminal while the issue is being addressed.\n\nThe gate agents will update you as soon as we are able to board the aircraft again. Please make sure to take all your belongings with you."}]},
+   he:"נוסעים יקרים, מדבר הקברניט.\n\nלצערי, עקב תקלה טכנית המטופלת ע״י הטכנאים שלנו, אנו נאלצים לעכב את היציאה לטיסה. [[c:act]]\n\nאנו מתנצלים על העיכוב ומודים לכם על הסבלנות ועל שיתוף הפעולה.",
+   en:"Dear passengers, this is your Captain speaking. Unfortunately, due to a technical issue, which is being dealt with by our technicians, there will be a delay in our departure. [[c:act]]\n\nThank you for your cooperation."},
+  {id:"gate", g:"ground", title:"עצירה לפני הגעה לגייט",
+   he:"נוסעים יקרים, מדבר הקברניט. עדיין לא הגענו לעמדת החניה הסופית. אנא הישארו יישובים וחגורים.",
+   en:"Dear passengers, this is the captain speaking. We haven’t yet reached our final parking position. Please remain seated with your seat belts fastened."},
+  {id:"turb", g:"air", title:"קפיצות בשיוט",
+   he:"נוסעים יקרים, מדבר הקברניט. כפי שאתם מרגישים, האוויר מעט קופצני כרגע, אין סיבה לדאגה — מדובר בתופעה רגילה לחלוטין.\nאנחנו מנסים למצוא נתיב שיאפשר טיסה חלקה יותר.\nבינתיים, אנא הישארו חגורים במקומכם. תודה על שיתוף הפעולה.",
+   en:"Dear passengers, this is the captain speaking.\nAs you probably feel, we’re going through a bit of bumpy air — nothing to worry about, it’s completely normal.\nWe’re looking for a smoother route ahead, so for now please remain seated with your seat belts fastened. Thank you for your cooperation."},
+  {id:"hold", g:"air", title:"המתנות לפני נחיתה",
+   fields:[["hold_he","מקום (עברית)","dest_he"],["hold_en","Place (English)","dest_en","ltr"],["hold_min","דקות המתנה",null,"ltr",true]],
+   he:"נוסעים יקרים, מדבר הקברניט.\nבשל עומס תעבורה ב[[f:hold_he]] אנו נאלצים להמתין לפני נחיתה.\nזמן ההמתנה הצפוי הוא כ-[[f:hold_min]] דקות.\nתודה על הסבלנות ועל שיתוף הפעולה.",
+   en:"Dear passengers, this is the captain.\nDue to air traffic congestion at [[f:hold_en]], we are required to hold before landing.\nOur expected holding time is approximately [[f:hold_min]] minutes.\nThank you for your patience."},
+  {id:"ga", g:"air", title:"אחרי הליכה סביב",
+   he:"נוסעים יקרים, מדבר הקברניט.\nנאלצנו להפסיק את הגישה לנחיתה ונבצע ניסיון נוסף בעוד מספר דקות.\nמדובר בהליך בטיחותי רגיל, אין סיבה לדאגה.\nאנו צפויים לנחות בקרוב.\nתודה על הסבלנות ועל שיתוף הפעולה.",
+   en:"Dear passengers, this is the captain.\nWe’ve had to discontinue our approach to landing.\nIt’s a standard safety procedure, nothing to worry about.\nWe’ll make another approach shortly.\nThank you for your patience."},
+  {id:"smoke", g:"air", title:"עשן בקבינה – הסטה",
+   fields:[["div_he","שדה הסטה (עברית)"],["div_en","Diversion (English)",null,"ltr"],["div_min","דקות לנחיתה",null,"ltr",true]],
+   he:"נוסעים יקרים מדבר הקברניט, עקב בעיית עשן במטוס, אנו פונים לנחיתה ב[[f:div_he]].\nננחת שם בעוד כ-[[f:div_min]] דקות.\nאנו מבקשים את שיתוף הפעולה שלכם, אנא הישמעו להוראות צוות הדיילים.",
+   en:"Dear passengers, this is the captain speaking.\nDue to smoke in the cabin, we are diverting to [[f:div_en]].\nWe will land there in approximately [[f:div_min]] minutes.\nWe must have your full cooperation, therefore please follow the instructions of the cabin crew."}
+];
+const annVal = (L,a,key) => { const P=paOf(L); P.ann=P.ann||{}; const f=(a.fields||[]).find(x=>x[0]===key); return (P.ann[key]||"").trim() || (f&&f[2] ? (P[f[2]]||"").trim() : ""); };
+const annChoice = (L,a,key) => { const P=paOf(L); P.annc=P.annc||{}; return P.annc[a.id+"."+key]||0; };
+function buildAnn(L, a, lang){
+  const out=[];
+  a[lang].split("\n\n").forEach(par=>{
+    const pieces=[];
+    par.split(/(\[\[[cf]:\w+\]\])/).forEach(t=>{
+      const m=t.match(/^\[\[([cf]):(\w+)\]\]$/);
+      if(!m){ if(t) pieces.push(t); return; }
+      if(m[1]==="f") pieces.push({blank:annVal(L,a,m[2])});
+      else pieces.push(a.choices[m[2]][annChoice(L,a,m[2])][lang]);
+    });
+    // a choice may itself hold several paragraphs
+    const flat=[]; pieces.forEach(p=>{ if(typeof p==="string" && p.includes("\n\n")){ const parts=p.split("\n\n"); parts.forEach((q,i)=>{ flat.push(q); if(i<parts.length-1) flat.push("\u0000"); }); } else flat.push(p); });
+    let cur=[]; flat.forEach(p=>{ if(p==="\u0000"){ out.push(cur); cur=[]; } else cur.push(p); }); out.push(cur);
+  });
+  return out;
+}
+function renderParas(paras, lang){
+  const box=el("div",{class:"speech",dir:lang==="he"?"rtl":"ltr"});
+  paras.forEach(par=>{ const p=el("p"); par.forEach(x=>{ if(typeof x==="string") p.append(x); else p.append(el("mark",{class:x.blank?"":"empty"}, x.blank||"____")); }); box.append(p); });
+  return box;
+}
+function paNav(){
+  const cur=S.paMode||"dep";
+  const go=id=>{ S.paMode=id; save(); openSpeech(); };
+  const chip=(id,label)=>el("button",{class:"chip"+(cur===id?" on":""),onclick:()=>go(id)},label);
+  return el("div",{class:"panav",dir:"rtl"},
+    el("div",{class:"navrow"}, chip("dep","✈︎ נאום יציאה")),
+    el("div",{class:"navrow"}, el("span",{class:"navlbl"},"קרקע"), ...ANN.filter(a=>a.g==="ground").map(a=>chip(a.id,a.title))),
+    el("div",{class:"navrow"}, el("span",{class:"navlbl"},"אוויר"), ...ANN.filter(a=>a.g==="air").map(a=>chip(a.id,a.title))));
+}
+function prevBar(wrap, refresh){
+  const seg=el("div",{class:"seg"}, ...[["he","עברית"],["en","English"]].map(([k,l])=>el("button",{class:"btn"+(S.speechLang===k?" primary":""),onclick:e=>{ S.speechLang=k; seg.querySelectorAll(".btn").forEach(x=>x.classList.toggle("primary",x===e.currentTarget)); refresh(); }},l)));
+  const readBtn=el("button",{class:"btn",onclick:()=>{ wrap.classList.toggle("reading"); readBtn.textContent=wrap.classList.contains("reading")?"Edit":"Read"; }},"Read");
+  return el("div",{class:"prevbar"}, seg, readBtn);
+}
+function openAnn(id){
+  const L=leg(), P=paOf(L), a=ANN.find(x=>x.id===id); P.ann=P.ann||{}; P.annc=P.annc||{};
+  const wrap=el("div",{class:"pa"}), build=el("div",{class:"pabuild",dir:"rtl"}), prevBox=el("div",{class:"paprev"});
+  const refresh=()=>{ save(); prevBox.querySelector(".speech").replaceWith(renderParas(buildAnn(L,a,S.speechLang),S.speechLang)); };
+  const blk=el("div",{class:"pblock fixed"}, el("div",{class:"phead"}, a.title));
+  if(a.fields){ const g=el("div",{class:"pgrid two"});
+    a.fields.forEach(([k,lab,fb,dir,num])=>g.append(el("label",{class:"pf"}, el("span",{},lab),
+      el("input",{value:P.ann[k]||"",dir:dir||"rtl",inputmode:num?"numeric":"text",autocomplete:"off",autocorrect:"off",spellcheck:"false",placeholder:fb?(P[fb]||""):"",
+        oninput:e=>{ P.ann[k]=e.target.value; refresh(); }}))));
+    blk.append(g); }
+  Object.entries(a.choices||{}).forEach(([k,opts])=>{
+    const isOn=i=>annChoice(L,a,k)===i;
+    blk.append(el("div",{class:"chips"}, ...opts.map((o,i)=>el("button",{class:"chip"+(isOn(i)?" on":""),onclick:e=>{ P.annc[a.id+"."+k]=i; e.currentTarget.parentNode.querySelectorAll(".chip").forEach((c,j)=>c.classList.toggle("on",isOn(j))); refresh(); }}, o.tag))));
+  });
+  if(!a.fields && !a.choices) blk.append(el("p",{class:"hint"},"אין מה למלא – הכריזה מוכנה לקריאה."));
+  build.append(blk);
+  prevBox.append(prevBar(wrap, refresh), renderParas(buildAnn(L,a,S.speechLang),S.speechLang));
+  wrap.append(paNav(), build, prevBox);
+  $("#sheet").classList.add("wide");
+  openSheet("Passenger PA", wrap);
+}
+
 function openSpeech(){
+  if((S.paMode||"dep")!=="dep" && ANN.some(a=>a.id===S.paMode)) return openAnn(S.paMode);
   const L=leg(), P=paOf(L);
   const wrap=el("div",{class:"pa"});
   const build=el("div",{class:"pabuild",dir:"rtl"});
@@ -513,10 +612,8 @@ function openSpeech(){
     block("congestion","עומס – המתנה לאישור יציאה", el("div",{}, chips(PA.congestion,i=>P.congestion===i,i=>P.congestion=i),
       el("div",{class:"pgrid"}, field("דקות המתנה",P.delay,v=>P.delay=v,{num:true,dir:"ltr",ph:"20"})))),
   );
-  const seg=el("div",{class:"seg"}, ...[["he","עברית"],["en","English"]].map(([k,l])=>el("button",{class:"btn"+(S.speechLang===k?" primary":""),onclick:e=>{ S.speechLang=k; seg.querySelectorAll(".btn").forEach(x=>x.classList.toggle("primary",x===e.currentTarget)); refresh(); }},l)));
-  const readBtn=el("button",{class:"btn",onclick:()=>{ wrap.classList.toggle("reading"); readBtn.textContent=wrap.classList.contains("reading")?"Edit":"Read"; }},"Read");
-  prevBox.append(el("div",{class:"prevbar"}, seg, readBtn), renderPAText(L,S.speechLang));
-  wrap.append(build, prevBox);
+  prevBox.append(prevBar(wrap, refresh), renderPAText(L,S.speechLang));
+  wrap.append(paNav(), build, prevBox);
   $("#sheet").classList.add("wide");
   openSheet("Passenger PA", wrap);
 }
