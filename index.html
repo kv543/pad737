@@ -823,7 +823,7 @@ $("#winterBtn").onclick=()=>{ S.winter=!S.winter; save(); render(); };
    it is kept in IndexedDB on the iPad and rendered by departure phase. */
 $("#melBtn").onclick=()=>openMEL();
 $("#melFile").addEventListener("change",async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return;
-  try{ const k=await importPrivate(f); if(k==="mel") openMEL(); else if(k==="airports") toast("שדות התעופה נטענו."); else openFleet(fleetTail); }
+  try{ const k=await importPrivate(f); if(k==="mel") openMEL(); else if(k==="airports"){ if(aptPending&&aptFind(aptPending.v)) openAirport(aptPending.v,aptPending.role); else toast("קובץ השדות נטען ("+Object.keys(APTS).length+" שדות)."); } else openFleet(fleetTail); }
   catch(err){ toast("הקובץ שנבחר אינו קובץ של האפליקציה (mel-737.json, fleet-737.json או airports-737.json)."); } });
 /* ---------- Airport notes (Yuval's own notes; kept only on the iPad, keyed by ICAO, found by IATA or ICAO) ---------- */
 let APTS={};
@@ -854,8 +854,11 @@ function aptOrder(secs, role){
   return secs.map((s,i)=>({s,i})).sort((a,b)=>rank(a.s.title)-rank(b.s.title)||a.i-b.i).map(x=>x.s);
 }
 let aptTab={};
+let aptPending=null;
+const aptLoadBtn=(v,role)=>el("button",{class:"btn",onclick:()=>{ aptPending={v,role}; $("#melFile").click(); }},"טען קובץ שדות");
 function openAirport(v, role){
   const a=aptFind(v);
+  aptPending={v,role};
   $("#sheet").classList.add("wide");
   if(!a) return aptEdit({iata:aptCode(v)&&aptCode(v).length===3?aptCode(v):"", icao:aptCode(v)&&aptCode(v).length===4?aptCode(v):"", name:"", text:""}, role, v);
   const secs=aptOrder(aptParse(a.text), role);
@@ -870,7 +873,8 @@ function openAirport(v, role){
   body.append(tabs, pane,
     el("p",{class:"hint"}, (role==="orig"?"Origin":"Destination")+" · "+(a.updated?"עודכן "+new Date(a.updated).toLocaleDateString("he-IL")+" · ":""),
       el("button",{class:"linkbtn",onclick:()=>aptEdit(a, role, v)},"עריכה"), " · ",
-      el("button",{class:"linkbtn",onclick:aptExport},"גיבוי כל השדות")));
+      el("button",{class:"linkbtn",onclick:aptExport},"גיבוי כל השדות"), " · ",
+      el("button",{class:"linkbtn",onclick:()=>{ aptPending={v,role}; $("#melFile").click(); }},"טען קובץ שדות")));
   show(cur);
   openSheet([a.iata,a.icao].filter(Boolean).join(" / ")+(a.name?" · "+a.name:""), body);
 }
@@ -891,7 +895,7 @@ function aptEdit(a, role, v){
     el("div",{class:"aptcodes"}, iata, icao, name),
     ta,
     el("p",{class:"hint",dir:"rtl"},"מדביקים את ההערות כמו שהן: שורה בלי כוכבית היא כותרת סעיף (General, Arrival, Short Arrival Brief…), שורות עם * הן סעיפים, ו-* עם רווח בתחילת השורה הוא תת-סעיף."),
-    el("div",{class:"row"}, saveBtn, del)));
+    el("div",{class:"row"}, saveBtn, del, el("span",{style:"flex:1"}), aptLoadBtn(v,role))));
 }
 function aptExport(){
   const blob=new Blob([JSON.stringify({kind:"pad737-airports",exported:new Date().toISOString(),airports:APTS},null,1)],{type:"application/json"});
