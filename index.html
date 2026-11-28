@@ -157,6 +157,17 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .pa.reading{grid-template-columns:1fr}
 .pa.reading .pabuild{display:none}
 .pa.reading .speech{font-size:26px}
+.wcell{display:flex;gap:4px;min-width:0}
+.wcell .item{flex:1;min-width:0}
+.wgrid .item{padding-right:4px}
+.info{flex:none;align-self:stretch;display:grid;place-items:center;width:38px;margin:-6px 0;border-left:1px solid var(--line);color:var(--winter);font-size:20px}
+.docsheet{position:fixed;left:0;right:0;top:calc(max(env(safe-area-inset-top), 24px) + 14px);bottom:0;z-index:12;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;display:flex;flex-direction:column;visibility:hidden;transform:translateY(100%);transition:transform .2s,visibility 0s .2s;box-shadow:0 -10px 40px rgba(0,0,0,.4)}
+.docsheet.open{visibility:visible;transform:none;transition:transform .2s}
+.docsheet .hd{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.docsheet .hd b{flex:1;font-size:18px}
+.docbody{flex:1;min-height:0;position:relative;padding-bottom:env(safe-area-inset-bottom)}
+.docempty{max-width:520px;margin:12vh auto;text-align:center;font-size:18px;padding:0 16px}
+.docbody iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 </style>
 </head>
 <body>
@@ -172,6 +183,7 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
   </header>
 </div>
 
+<div class="docsheet" id="docSheet"><div class="hd"><b>❄︎ Winter ops</b><button class="btn" id="docUpdate">Update file</button><button class="btn" id="docHome">Index</button><input type="file" id="docFile" accept=".html,.htm,text/html" hidden><button class="btn" id="docClose">Close</button></div><div class="docbody" id="docBody"></div></div>
 <div class="sheet-bg" id="sheetBg"></div>
 <div class="sheet" id="sheet">
   <div class="hd"><b id="sheetTitle"></b><span id="sheetActions"></span><button class="btn" id="sheetClose">Close</button></div>
@@ -193,7 +205,6 @@ const FIELDS = [
   ["flt","Flight #","text"],["tail","TAIL #","text"],["ism","ISM","text","span2"],["ftime","Flight Time","text"],
   ["eobt","EOBT","num"],["ctot","CTOT","num"],["dcl","DCL time","num"],["depfrq","Dep FRQ","num"],["tob","TOB","num"]
 ];
-const DEFAULT_WINTER = "COLD WEATHER – EXPANDED\n\n[Placeholder – tap Edit and paste the company cold weather procedure]\n\nEx. Inspect.\n  - \n\nProb heat\n  - \n\nTemp Corr.\n  - \n\nENG / Wing AI\n  - \n\nDe-Ice\n  - \n\nRun-Up\n  - \n\nFC & Flaps\n  - \n\nPre-TO chk\n  - \n\nAFTER LANDING\n  - AI, Flaps 15\n  - Trim 5";
 
 /* ---------- State ---------- */
 const KEY = "pad737.v1";
@@ -201,7 +212,7 @@ const newLeg = () => ({f:{}, flow:{}, cold:{}, aft:{}, notes:{mel:"",load:"",clr
 const newDay = () => ({id:Date.now(), started:new Date().toISOString(), legs:[newLeg()], cur:0});
 let S;
 try{ S = JSON.parse(localStorage.getItem(KEY)); }catch(e){}
-if(!S || !S.day) S = {day:newDay(), archive:[], winter:false, theme:"dark", speechLang:"he", tool:"pen", winterText:DEFAULT_WINTER};
+if(!S || !S.day) S = {day:newDay(), archive:[], winter:false, theme:"dark", speechLang:"he", tool:"pen"};
 let viewing = null; // archived day being viewed (read-only)
 let saveT;
 function save(now){
@@ -259,10 +270,14 @@ function renderMain(){
   const col = el("div",{class:"col"});
   if(S.winter){
     const w = el("div",{class:"card winter"},
-      el("h3",{}, el("span",{},"❄︎ Cold WX"), el("button",{class:"linkbtn",onclick:openWinter},"Expanded CL ›")));
-    const wg = el("div",{class:"wgrid"}); COLD.forEach(x=>wg.append(itemBtn(x,L.cold,false)));
+      el("h3",{}, el("span",{},"❄︎ Cold WX"), el("button",{class:"linkbtn",onclick:()=>openDoc(null)},"Winter doc ›")));
+    // ⓘ sits inside the tick button; tapping it opens the doc without ticking
+    const cell = (x,store)=>{ const b=itemBtn(x,store,false); const l=WINTER_LINKS[x];
+      if(l) b.append(el("span",{class:"info",role:"button","aria-label":"Open "+x+" in winter doc",onclick:e=>{ e.stopPropagation(); openDoc(l[0],l[1]); }},"ⓘ"));
+      return b; };
+    const wg = el("div",{class:"wgrid"}); COLD.forEach(x=>wg.append(cell(x,L.cold)));
     w.append(wg, el("h3",{style:"margin-top:12px"},"After LND"));
-    const ag = el("div",{class:"wgrid"}); AFTER_LND.forEach(x=>ag.append(itemBtn(x,L.aft,false)));
+    const ag = el("div",{class:"wgrid"}); AFTER_LND.forEach(x=>ag.append(cell(x,L.aft)));
     w.append(ag); col.append(w);
   }
   const nc = el("div",{class:"card notes"});
@@ -506,13 +521,82 @@ function openSpeech(){
   openSheet("Passenger PA", wrap);
 }
 
-function openWinter(editing){
-  editing = editing===true;
-  const body = editing
-    ? el("textarea",{style:"min-height:70vh;font-size:17px",oninput:e=>{S.winterText=e.target.value;save();}}, S.winterText)
-    : el("div",{class:"speech",style:"font-size:19px"}, S.winterText);
-  openSheet("❄︎ Cold weather – expanded", body, [el("button",{class:"btn",onclick:()=>openWinter(!editing)}, editing?"Done":"Edit")]);
+/* ---------- Winter doc ----------
+   The winter HTML (company manual extracts) is never published with the app: the user imports it
+   from Files on the iPad, it is kept in IndexedDB on this device only, and shown full width in an
+   iframe from a blob: URL (same origin, so its own highlights keep working). Each winter item jumps to
+   a section id (#id) and then to a heading inside it. Update = import the new file again. */
+const WINTER_LINKS = {
+  "Ex. Inspect.": ["fcom-sp-16","Exterior Inspection"],
+  "Prob heat":    ["fcom-sp-16","Preflight Procedure - First Officer"],
+  "Temp Corr.":   ["fcom-sp-16","Cold Temperature Altitude Corrections"],
+  "ENG / Wing AI":["fcom-sp-16","Engine Anti-ice Operation - On the Ground"],
+  "De-Ice":       ["fcom-sp-16","De-icing/Anti-icing"],
+  "Run-Up":       ["fcom-sp-16","Taxi–Out"],
+  "FC & Flaps":   ["fcom-sp-16","Before Taxi Procedure"],
+  "Pre-TO chk":   ["oma-8-2-5","Pre-Take-off Check"],
+  "ENG Anti Ice": ["fcom-sp-16","After Landing Procedure"],
+  "Flaps 15":     ["fcom-sp-16","After Landing Procedure"],
+  "Trim 5":       ["fcom-sp-16","Shutdown Procedure"]
+};
+const idb = (mode, fn) => new Promise((res,rej)=>{ const r=indexedDB.open("pad737",1);
+  r.onupgradeneeded=()=>r.result.createObjectStore("files");
+  r.onsuccess=()=>{ const tx=r.result.transaction("files",mode), q=fn(tx.objectStore("files")); tx.oncomplete=()=>res(q&&q.result); tx.onerror=()=>rej(tx.error); };
+  r.onerror=()=>rej(r.error); });
+let docFrame=null, docTry=0, docUrl=null;
+function docEmpty(msg){
+  const b=$("#docBody"); b.innerHTML=""; docFrame=null;
+  b.append(el("div",{class:"docempty",dir:"rtl"},
+    el("p",{},msg||"מסמך החורף עוד לא נטען לאפליקציה."),
+    el("p",{class:"hint"},"הקובץ נשמר רק באייפד הזה ולא עולה לאינטרנט. לעדכון גרסה – פשוט טוענים שוב את הקובץ החדש."),
+    el("button",{class:"btn primary",onclick:pickDoc},"טען קובץ HTML מ-Files")));
 }
+function pickDoc(){ $("#docFile").click(); }
+async function importDoc(file){
+  const html = await file.text();
+  if(!/id="content-data"/.test(html)) { docEmpty("הקובץ שנבחר לא נראה כמו מסמך החורף. נסה שוב."); return; }
+  await idb("readwrite", st=>st.put({name:file.name, html, at:new Date().toISOString()}, "winter"));
+  if(docUrl){ URL.revokeObjectURL(docUrl); docUrl=null; } docFrame=null; $("#docBody").innerHTML="";
+  // check that every pad link still finds its heading in the new version
+  let missing=[]; try{ const d=JSON.parse(html.slice(html.indexOf('id="content-data">')+18, html.indexOf("<\/script>", html.indexOf('id="content-data">'))));
+    const by=Object.fromEntries(d.map(r=>[r.id,r]));
+    for(const [k,[sec,h]] of Object.entries(WINTER_LINKS)){ const hs=((by[sec]||{}).blocks||[]).filter(b=>b.t==="h").map(b=>String(b.x).toLowerCase()); if(!hs.some(x=>x.includes(h.toLowerCase()))) missing.push(k); }
+  }catch(e){}
+  S.docInfo={name:file.name, at:Date.now(), missing}; save(true);
+  openDoc(null);
+  if(missing.length) toast("נטען. שים לב: בגרסה הזו לא מצאתי את הסעיף של: "+missing.join(", ")+". הקישור ייפתח בראש המסמך.");
+}
+async function openDoc(id, heading){
+  $("#docSheet").classList.add("open");
+  if(!docFrame){
+    let rec=null; try{ rec = await idb("readonly", st=>st.get("winter")); }catch(e){}
+    if(!rec){ docEmpty(); return; }
+    if(!docUrl) docUrl = URL.createObjectURL(new Blob([rec.html],{type:"text/html"}));
+    docFrame=el("iframe",{src:docUrl+(id?"#"+id:""),title:"Winter operations"});
+    $("#docBody").innerHTML=""; $("#docBody").append(docFrame);
+    docFrame.addEventListener("load",()=>docSeek(heading),{once:true});
+    return;
+  }
+  const w=docFrame.contentWindow;
+  try{ if(id){ if(w.location.hash!=="#"+id) w.location.hash=id; } else w.location.hash=""; }catch(e){}
+  docSeek(heading);
+}
+function docSeek(heading){
+  const t=++docTry; if(!heading) return;
+  const q=heading.toLowerCase(); let n=0;
+  (function look(){
+    if(t!==docTry) return;
+    try{
+      const d=docFrame.contentDocument, h=[...d.querySelectorAll("#source .h, .h")].find(x=>x.textContent.toLowerCase().includes(q));
+      if(h){ h.scrollIntoView({block:"start"}); h.style.transition="background .4s"; h.style.background="rgba(255,200,40,.45)"; setTimeout(()=>h.style.background="",1800); return; }
+    }catch(e){}
+    if(++n<40) setTimeout(look,100);
+  })();
+}
+$("#docClose").onclick=()=>$("#docSheet").classList.remove("open");
+$("#docHome").onclick=()=>openDoc(null);
+$("#docUpdate").onclick=pickDoc;
+$("#docFile").addEventListener("change",e=>{ const f=e.target.files[0]; e.target.value=""; if(f) importDoc(f); });
 function openMenu(){
   const b = el("div",{class:"col"});
   b.append(el("div",{class:"card"}, el("h3",{},"Day"),
