@@ -165,17 +165,16 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .tailinfo{position:absolute;right:2px;top:2px;bottom:2px;width:38px;border:none;background:none;color:var(--accent);font-size:21px;display:grid;place-items:center}
 .tailinfo[hidden]{display:none}
 .fl{display:flex;flex-direction:column;gap:10px}
-.flgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;align-items:start}
+.flgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
+.flcol{display:flex;flex-direction:column;gap:10px;min-width:0}
+@media (max-width:700px){.flgrid{grid-template-columns:1fr}}
 .flg{border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:8px 12px}
 .flg h4{margin:0 0 4px;font-size:12px;letter-spacing:.05em;color:var(--muted);text-transform:uppercase}
 .flr{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--line);font-size:15px}
 .flr:first-of-type{border-top:none}
 .flr b{font-weight:700;text-align:right}
 .flr b.no{color:var(--muted);font-weight:400}
-.flr.diff b{color:var(--next)}
 .flr span{unicode-bidi:plaintext}
-.flr.diff span::before{content:"● ";color:var(--next)}
-.fldot{color:var(--next)}
 .info{flex:none;align-self:stretch;display:grid;place-items:center;width:38px;margin:-6px 0;border-left:1px solid var(--line);color:var(--winter);font-size:20px}
 .docsheet{position:fixed;left:0;right:0;top:calc(max(env(safe-area-inset-top), 24px) + 14px);bottom:0;z-index:12;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;display:flex;flex-direction:column;visibility:hidden;transform:translateY(100%);transition:transform .2s,visibility 0s .2s;box-shadow:0 -10px 40px rgba(0,0,0,.4)}
 .docsheet.open{visibility:visible;transform:none;transition:transform .2s}
@@ -826,22 +825,19 @@ function openFleet(v){
       el("button",{class:"btn primary",onclick:()=>$("#melFile").click()},"טען קובץ")));
     return;
   }
-  const vals=FLEET.tails[t], all=Object.values(FLEET.tails);
+  const vals=FLEET.tails[t];
   let i=0;
-  const grid=el("div",{class:"flgrid"});
-  FLEET.groups.forEach(g=>{
+  const boxes=FLEET.groups.map(g=>{
     const box=el("div",{class:"flg"}, el("h4",{},g.title));
-    g.cols.forEach(c=>{
-      const k=i++, val=vals[k];
-      // most common value in the fleet for this column; differing values are marked
-      const cnt={}; all.forEach(r=>cnt[r[k]]=(cnt[r[k]]||0)+1);
-      const common=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
-      box.append(el("div",{class:"flr"+(val!==common?" diff":"")}, el("span",{},c), el("b",{class:/^(-|N\/A)$/.test(val)?"no":""},val==="-"?"—":val)));
-    });
-    grid.append(box);
+    g.cols.forEach(c=>{ const val=vals[i++];
+      box.append(el("div",{class:"flr"}, el("span",{},c), el("b",{class:/^(-|N\/A)$/.test(val)?"no":""},val==="-"?"—":val))); });
+    return box;
   });
+  // three columns, two groups each: Basic + Airplane General, Automatic Flight + Air Systems, Instruments + Ground Steering
+  const grid=el("div",{class:"flgrid"});
+  for(let k=0;k<boxes.length;k+=2) grid.append(el("div",{class:"flcol"}, ...boxes.slice(k,k+2)));
   openSheet(t+" · Configuration", el("div",{class:"fl"}, grid,
-    el("p",{class:"hint"},el("span",{class:"fldot"},"●")," = שונה מרוב הצי · "+FLEET.source+" · ", el("button",{class:"linkbtn",onclick:()=>$("#melFile").click()},"עדכון קובץ"))));
+    el("p",{class:"hint"}, FLEET.source+" · ", el("button",{class:"linkbtn",onclick:()=>$("#melFile").click()},"עדכון קובץ"))));
 }
 async function openMEL(){
   let d=null; try{ d=await idb("readonly",st=>st.get("mel")); }catch(e){}
