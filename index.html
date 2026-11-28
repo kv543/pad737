@@ -293,6 +293,16 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
   document.addEventListener("focusin",()=>setTimeout(fix,60));
   document.addEventListener("input",()=>requestAnimationFrame(fix));
 })();
+/* Tab (and Return) in Flight data always moves to the field on its right, and after TOB to MEL / Supp.
+   With the Hebrew keyboard iPadOS otherwise sends focus to the left. */
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Tab" && !(e.key==="Enter" && e.target.tagName==="INPUT")) return;
+  const t=e.target; if(!t.closest || !t.closest(".fields")) return;
+  const order=[...document.querySelectorAll(".fields input"), document.querySelector(".notes textarea")].filter(Boolean);
+  const i=order.indexOf(t); if(i<0) return;
+  e.preventDefault();
+  const n=order[i+1]; if(n){ n.focus(); if(n.select&&n.tagName==="INPUT") n.select(); } else t.blur();
+});
 /* ---------- Static content ---------- */
 // Phase breaks follow the heavy lines of the paper pad; MILESTONES are the shaded rows.
 const PHASE_END = new Set(["ATIS","Preflight CL","Press. Hyd","Before start CL","PUSH"]);
