@@ -279,6 +279,19 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 
 <script>
 'use strict';
+/* iPadOS keyboard: Safari scrolls the whole page up while typing even when the field is already above the
+   keyboard, which pushes the top Flight data row under the status bar. The app never needs the page itself
+   to scroll (each panel scrolls inside), so put it back whenever the focused field stays visible at scroll 0. */
+(()=>{ const vv=window.visualViewport;
+  const fix=()=>{ if(!window.scrollY && !(vv&&vv.offsetTop)) return;
+    const a=document.activeElement; if(!a||!/^(INPUT|TEXTAREA)$/.test(a.tagName)) { window.scrollTo(0,0); return; }
+    const r=a.getBoundingClientRect(), top=r.top+window.scrollY, h=vv?vv.height:window.innerHeight;
+    if(top+r.height+8 < h) window.scrollTo(0,0); };
+  window.addEventListener("scroll",fix,{passive:true});
+  if(vv){ vv.addEventListener("scroll",fix); vv.addEventListener("resize",fix); }
+  document.addEventListener("focusin",()=>setTimeout(fix,60));
+  document.addEventListener("input",()=>requestAnimationFrame(fix));
+})();
 /* ---------- Static content ---------- */
 // Phase breaks follow the heavy lines of the paper pad; MILESTONES are the shaded rows.
 const PHASE_END = new Set(["ATIS","Preflight CL","Press. Hyd","Before start CL","PUSH"]);
