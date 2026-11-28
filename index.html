@@ -215,6 +215,7 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 @media (max-width:900px){.mgrid,.mcols{grid-template-columns:1fr}}
 .mside{display:flex;flex-direction:column;gap:10px;min-width:0}
 .mcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.mcols.two{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .mphase{border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:8px 10px;display:flex;flex-direction:column;gap:6px}
 .mph{display:flex;gap:10px;align-items:flex-start;padding-bottom:6px;border-bottom:2px solid var(--muted)}
 .mph b{font-size:17px}
@@ -860,7 +861,7 @@ async function openMEL(){
   const body=el("div",{class:"mel"});
   body.append(el("div",{class:"mgen"}, ...d.general.map(item)));
   // Layout without scrolling: the short phases stack on the left, the long "doors closed" phase gets
-  // the rest of the width split into three columns (NNC | self-dispatch | the remaining steps).
+  // the rest of the width split into two columns (NNC + self-dispatch | the remaining steps).
   const grid=el("div",{class:"mgrid"}), side=el("div",{class:"mside"}); grid.append(side);
   d.phases.forEach((ph,i)=>{
     const nodes=[]; let k=0;
@@ -868,8 +869,8 @@ async function openMEL(){
     const wide = ph.id==="doors-closed";
     let steps;
     if(wide){ const sd=ph.items.findIndex(x=>/self-dispatch/i.test(x.x));
-      const groups = sd>0 ? [nodes.slice(0,sd), [nodes[sd]], nodes.slice(sd+1)] : [nodes];
-      steps=el("div",{class:"mcols"}, ...groups.map(g=>el("div",{class:"msteps"}, ...g))); }
+      const groups = sd>0 ? [nodes.slice(0,sd+1), nodes.slice(sd+1)] : [nodes];
+      steps=el("div",{class:"mcols two"}, ...groups.map(g=>el("div",{class:"msteps"}, ...g))); }
     else steps=el("div",{class:"msteps"}, ...nodes);
     const sec=el("section",{class:"mphase"+(wide?" wide":""),id:"mel-"+ph.id},
       el("div",{class:"mph"}, el("span",{class:"mbadge"},String(i+1)), el("div",{}, el("b",{},ph.title), el("div",{class:"mwhen"},ph.when))), steps);
