@@ -211,7 +211,8 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .mel{display:flex;flex-direction:column;gap:8px;height:100%;overflow-y:auto}
 .mgen{display:flex;flex-direction:column;gap:2px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);font-size:14px}
 .mgen .mi{flex:none}
-.mgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3.4fr);gap:10px;align-items:start}
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.8fr);gap:10px;align-items:stretch}
+.mside>.mphase:last-child{flex:1}
 @media (max-width:900px){.mgrid,.mcols{grid-template-columns:1fr}}
 .mside{display:flex;flex-direction:column;gap:10px;min-width:0}
 .mcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
@@ -876,8 +877,7 @@ async function openMEL(){
       el("div",{class:"mph"}, el("span",{class:"mbadge"},String(i+1)), el("div",{}, el("b",{},ph.title), el("div",{class:"mwhen"},ph.when))), steps);
     (wide ? grid : side).append(sec);
   });
-  side.append(el("p",{class:"hint"}, d.source+" · ", el("button",{class:"linkbtn",onclick:()=>$("#melFile").click()},"עדכון קובץ")));
-  body.append(grid);
+  body.append(grid, el("p",{class:"hint"}, d.source+" · ", el("button",{class:"linkbtn",onclick:()=>$("#melFile").click()},"עדכון קובץ")));
   openSheet(d.title, body);
 }
 $("#speechBtn").onclick=()=>openSpeech(false);
