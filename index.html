@@ -53,7 +53,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;overflow:hi
 }
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px}
 .card h3{margin:0 0 8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
-.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
 .f{display:flex;flex-direction:column;gap:2px;min-width:0}
 .f label{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .f input{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px;font-size:18px;font-variant-numeric:tabular-nums;min-height:44px}
@@ -165,6 +165,22 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .tailrow input{padding-right:40px}
 .tailinfo{position:absolute;right:2px;top:2px;bottom:2px;width:38px;border:none;background:none;color:var(--accent);font-size:21px;display:grid;place-items:center}
 .tailinfo[hidden]{display:none}
+.tailinfo:not(.known){opacity:.45}
+#sheetBody:has(.apt){display:flex;flex-direction:column;overflow:hidden}
+.apt{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+.apttabs{flex:none}
+.apttabs .chip.brief:not(.on){border-color:var(--next);color:var(--next)}
+.aptpane{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:12px 16px}
+.aptlist{margin:0;padding-left:20px;font-size:16px;line-height:1.4}
+.aptlist.cols{columns:2;column-gap:32px}
+.aptlist>li{break-inside:avoid;margin:0 0 8px}
+.aptlist ul{margin:4px 0 0;padding-left:20px;font-size:15px;color:var(--text)}
+.aptlist ul li{margin:2px 0}
+.aptedit{display:flex;flex-direction:column;gap:10px;height:100%}
+.aptcodes{display:grid;grid-template-columns:110px 120px 1fr;gap:8px}
+.aptcodes input{background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px;font-size:17px;min-height:42px}
+.apttext{flex:1;min-height:300px;font:14px/1.45 ui-monospace,Menlo,monospace;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px}
+.aptedit .row{display:flex;gap:8px}
 .fl{display:flex;flex-direction:column;gap:10px}
 .flgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
 .flcol{display:flex;flex-direction:column;gap:10px;min-width:0}
@@ -269,7 +285,7 @@ const TICK = FLOW.filter(x=>x!=="PUSH");
 const COLD = ["Ex. Inspect.","Prob heat","Temp Corr.","ENG / Wing AI","De-Ice","Run-Up","FC & Flaps","Pre-TO chk"];
 const AFTER_LND = ["ENG Anti Ice","Flaps 15","Trim 5"];
 const FIELDS = [
-  ["flt","Flight #","text"],["tail","TAIL #","text"],["ism","ISM","text","span2"],["ftime","Flight Time","text"],
+  ["flt","Flight #","text"],["orig","Origin","text"],["dest","Dest","text"],["tail","TAIL #","text"],["ism","ISM","text","span2"],["ftime","Flight Time","text"],
   ["eobt","EOBT","num"],["ctot","CTOT","num"],["dcl","DCL time","num"],["depfrq","Dep FRQ","num"],["tob","TOB","num"]
 ];
 
@@ -325,9 +341,10 @@ function renderMain(){
     const inp = el("input",{value:L.f[k]||"", autocomplete:"off", autocorrect:"off", autocapitalize:"characters", spellcheck:"false",
       inputmode: type==="num"?"decimal":"text",
       oninput:e=>{L.f[k]=e.target.value; save(); if(k==="flt") renderTabs();}});
-    if(k==="tail"){
-      const ib=el("button",{class:"tailinfo","aria-label":"Aircraft configuration",onclick:()=>openFleet(L.f.tail)},"ⓘ");
-      const sync=()=>{ ib.hidden=!tailKey(L.f.tail); };
+    if(k==="tail"||k==="orig"||k==="dest"){
+      const isTail=k==="tail";
+      const ib=el("button",{class:"tailinfo","aria-label":isTail?"Aircraft configuration":"Airport information",onclick:()=>isTail?openFleet(L.f.tail):openAirport(L.f[k],k)},"ⓘ");
+      const sync=()=>{ ib.hidden=!(isTail?tailKey(L.f.tail):aptCode(L.f[k])); ib.classList.toggle("known",!isTail&&!!aptFind(L.f[k])); };
       inp.addEventListener("input",sync); sync();
       fg.append(el("div",{class:"f "+(cls||"")}, el("label",{},lab), el("div",{class:"tailrow"}, inp, ib)));
     } else
@@ -796,7 +813,7 @@ function confirmBox(text, btns){
 $("#addLeg").onclick=()=>{ if(S.day.legs.length>=6) return;
   const prev=leg(), n=newLeg();
   // same crew usually flies the whole day: carry FO / ISM names over
-  n.f.ism=prev.f.ism||""; const pp=prev.pa||{}; n.pa=Object.assign(paDefaults(),{fo_he:pp.fo_he||"",fo_en:pp.fo_en||"",ism_en:pp.ism_en||"",ismF:!!pp.ismF});
+  n.f.ism=prev.f.ism||""; n.f.orig=prev.f.dest||""; const pp=prev.pa||{}; n.pa=Object.assign(paDefaults(),{fo_he:pp.fo_he||"",fo_en:pp.fo_en||"",ism_en:pp.ism_en||"",ismF:!!pp.ismF});
   S.day.legs.push(n); S.day.cur=S.day.legs.length-1; save(); render(); };
 $("#winterBtn").onclick=()=>{ S.winter=!S.winter; save(); render(); };
 /* ---------- MEL procedures (OM A 8.6.1.1, 737) ----------
@@ -804,8 +821,81 @@ $("#winterBtn").onclick=()=>{ S.winter=!S.winter; save(); render(); };
    it is kept in IndexedDB on the iPad and rendered by departure phase. */
 $("#melBtn").onclick=()=>openMEL();
 $("#melFile").addEventListener("change",async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return;
-  try{ const k=await importPrivate(f); if(k==="mel") openMEL(); else openFleet(fleetTail); }
-  catch(err){ toast("הקובץ שנבחר אינו קובץ של האפליקציה (mel-737.json או fleet-737.json)."); } });
+  try{ const k=await importPrivate(f); if(k==="mel") openMEL(); else if(k==="airports") toast("שדות התעופה נטענו."); else openFleet(fleetTail); }
+  catch(err){ toast("הקובץ שנבחר אינו קובץ של האפליקציה (mel-737.json, fleet-737.json או airports-737.json)."); } });
+/* ---------- Airport notes (Yuval's own notes; kept only on the iPad, keyed by ICAO, found by IATA or ICAO) ---------- */
+let APTS={};
+const aptAll = async()=>{ try{ return (await idb("readonly",st=>st.get("airports")))||{}; }catch(e){ return {}; } };
+const aptSave = async(all)=>{ APTS=all; await idb("readwrite",st=>st.put(all,"airports")); };
+(async()=>{ APTS=await aptAll(); if(Object.keys(APTS).length) render(); })();
+const aptCode = v => { const c=(v||"").toUpperCase().replace(/[^A-Z]/g,""); return /^[A-Z]{3,4}$/.test(c)?c:null; };
+const aptFind = v => { const c=aptCode(v); if(!c) return null; return Object.values(APTS).find(a=>a.icao===c||a.iata===c)||null; };
+/* Text format, as Yuval writes it: a line that is not a bullet is a section heading; "* " bullets, indented bullets nest. */
+function aptParse(text){
+  const secs=[]; let cur=null;
+  text.replace(/\r/g,"").split("\n").forEach(line=>{
+    if(!line.trim()) return;
+    const m=line.match(/^(\s*)[*\-•◦▪]\s+(.*)$/);
+    if(!m){ cur={title:line.trim().replace(/:$/,""), items:[]}; secs.push(cur); return; }
+    if(!cur){ cur={title:"Notes",items:[]}; secs.push(cur); }
+    const lvl=m[1].replace(/\t/g,"   ").length>=2?1:0;
+    if(lvl && cur.items.length) cur.items[cur.items.length-1].sub.push(m[2].trim());
+    else cur.items.push({x:m[2].trim(),sub:[]});
+  });
+  return secs.filter(s=>s.items.length);
+}
+// Section order by role: from the origin we look at departure first, at the destination arrival first.
+function aptOrder(secs, role){
+  const rank=t=>{ t=t.toLowerCase(); const dep=/depart/.test(t), arr=/arriv/.test(t), short=/short/.test(t);
+    if(role==="orig") return dep&&short?0: dep?1: /general/.test(t)?2: /fleet/.test(t)?3: arr&&short?5: arr?6: 4;
+    return arr&&short?0: arr?1: /general/.test(t)?2: /fleet/.test(t)?3: dep&&short?5: dep?6: 4; };
+  return secs.map((s,i)=>({s,i})).sort((a,b)=>rank(a.s.title)-rank(b.s.title)||a.i-b.i).map(x=>x.s);
+}
+let aptTab={};
+function openAirport(v, role){
+  const a=aptFind(v);
+  $("#sheet").classList.add("wide");
+  if(!a) return aptEdit({iata:aptCode(v)&&aptCode(v).length===3?aptCode(v):"", icao:aptCode(v)&&aptCode(v).length===4?aptCode(v):"", name:"", text:""}, role, v);
+  const secs=aptOrder(aptParse(a.text), role);
+  const key=a.icao+"."+role; let cur=Math.min(aptTab[key]||0, secs.length-1);
+  const body=el("div",{class:"apt"});
+  const tabs=el("div",{class:"chips apttabs"}), pane=el("div",{class:"aptpane"});
+  const show=i=>{ cur=i; aptTab[key]=i; tabs.querySelectorAll(".chip").forEach((c,j)=>c.classList.toggle("on",j===i));
+    const sc=secs[i]; pane.innerHTML="";
+    pane.append(el("ul",{class:"aptlist"+(sc.items.length>8?" cols":"")}, ...sc.items.map(it=>el("li",{}, it.x, it.sub.length?el("ul",{}, ...it.sub.map(x=>el("li",{},x))):""))));
+    pane.scrollTop=0; };
+  secs.forEach((sc,i)=>tabs.append(el("button",{class:"chip"+(/short/i.test(sc.title)?" brief":""),onclick:()=>show(i)}, sc.title)));
+  body.append(tabs, pane,
+    el("p",{class:"hint"}, (role==="orig"?"Origin":"Destination")+" · "+(a.updated?"עודכן "+new Date(a.updated).toLocaleDateString("he-IL")+" · ":""),
+      el("button",{class:"linkbtn",onclick:()=>aptEdit(a, role, v)},"עריכה"), " · ",
+      el("button",{class:"linkbtn",onclick:aptExport},"גיבוי כל השדות")));
+  show(cur);
+  openSheet([a.iata,a.icao].filter(Boolean).join(" / ")+(a.name?" · "+a.name:""), body);
+}
+function aptEdit(a, role, v){
+  $("#sheet").classList.add("wide");
+  const inp=(ph,val,max)=>el("input",{value:val||"",placeholder:ph,maxlength:max||40,autocapitalize:"characters",autocorrect:"off",spellcheck:"false"});
+  const iata=inp("IATA (MAD)",a.iata,3), icao=inp("ICAO (LEMD)",a.icao,4), name=inp("Name (Madrid)",a.name);
+  name.setAttribute("autocapitalize","words");
+  const ta=el("textarea",{class:"apttext",spellcheck:"false",placeholder:"General\n\n* ...\n\nArrival\n\n* ...\n   * ...\n\nShort Arrival Brief:\n\n* ..."}, a.text||"");
+  const saveBtn=el("button",{class:"btn primary",onclick:async()=>{
+    const I=aptCode(icao.value), T=aptCode(iata.value);
+    if(!I||I.length!==4){ toast("צריך קוד ICAO בן 4 אותיות."); return; }
+    const all=await aptAll(); if(a.icao && a.icao!==I) delete all[a.icao];
+    all[I]={icao:I, iata:T&&T.length===3?T:"", name:name.value.trim(), text:ta.value, updated:new Date().toISOString()};
+    await aptSave(all); openAirport(v&&aptFind(v)?v:I, role); }},"שמירה");
+  const del=a.icao&&APTS[a.icao] ? el("button",{class:"btn danger",onclick:()=>confirmBox("Delete notes for "+a.icao+"?",[["Cancel",()=>{}],["Delete",async()=>{ const all=await aptAll(); delete all[a.icao]; await aptSave(all); closeSheet(); },"danger"]])},"מחיקה") : "";
+  openSheet(a.icao&&APTS[a.icao] ? "Edit "+a.icao : "New airport", el("div",{class:"aptedit",dir:"ltr"},
+    el("div",{class:"aptcodes"}, iata, icao, name),
+    ta,
+    el("p",{class:"hint",dir:"rtl"},"מדביקים את ההערות כמו שהן: שורה בלי כוכבית היא כותרת סעיף (General, Arrival, Short Arrival Brief…), שורות עם * הן סעיפים, ו-* עם רווח בתחילת השורה הוא תת-סעיף."),
+    el("div",{class:"row"}, saveBtn, del)));
+}
+function aptExport(){
+  const blob=new Blob([JSON.stringify({kind:"pad737-airports",exported:new Date().toISOString(),airports:APTS},null,1)],{type:"application/json"});
+  const u=URL.createObjectURL(blob), a=el("a",{href:u,download:"airports-737.json"}); document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000);
+}
+
 /* ---------- Aircraft configuration differences (private import, like the MEL) ---------- */
 let FLEET=null;
 (async()=>{ try{ FLEET=await idb("readonly",st=>st.get("fleet")); }catch(e){} if(FLEET) render(); })();
@@ -819,7 +909,8 @@ function tailKey(v){
 async function importPrivate(f){
   const d=JSON.parse(await f.text());
   if(d.kind==="pad737-mel"){ await idb("readwrite",st=>st.put(d,"mel")); return "mel"; }
-  if(d.kind==="pad737-fleet"){ await idb("readwrite",st=>st.put(d,"fleet")); FLEET=d; render(); return "fleet"; }
+  if(d.kind==="pad737-airports"){ const cur=await aptAll(); Object.assign(cur,d.airports); await aptSave(cur); render(); return "airports"; }
+    if(d.kind==="pad737-fleet"){ await idb("readwrite",st=>st.put(d,"fleet")); FLEET=d; render(); return "fleet"; }
   throw 0;
 }
 let fleetTail=null;
