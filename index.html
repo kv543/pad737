@@ -150,6 +150,7 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
 .pgrid.two{grid-template-columns:1fr 1fr}
 .pf{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--muted);font-weight:600}
+.pf[hidden]{display:none}
 .pf input{background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px;font-size:17px;min-height:42px;width:100%}
 .paprev{position:sticky;top:0;background:var(--panel);display:flex;flex-direction:column;gap:8px}
 .prevbar{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -621,16 +622,23 @@ const ANN = [
   {id:"ga", g:"air", title:"אחרי הליכה סביב",
    he:"נוסעים יקרים, מדבר הקברניט.\nנאלצנו להפסיק את הגישה לנחיתה ונבצע ניסיון נוסף בעוד מספר דקות.\nמדובר בהליך בטיחותי רגיל, אין סיבה לדאגה.\nאנו צפויים לנחות בקרוב.\nתודה על הסבלנות ועל שיתוף הפעולה.",
    en:"Dear passengers, this is the captain.\nWe’ve had to discontinue our approach to landing.\nIt’s a standard safety procedure, nothing to worry about.\nWe’ll make another approach shortly.\nThank you for your patience."},
-  {id:"smoke", g:"air", title:"עשן בקבינה – הסטה",
-   fields:[["div_he","שדה הסטה (עברית)"],["div_en","Diversion (English)",null,"ltr"],["div_min","דקות לנחיתה",null,"ltr",true]],
-   he:"נוסעים יקרים מדבר הקברניט, עקב בעיית עשן במטוס, אנו פונים לנחיתה ב[[f:div_he]].\nננחת שם בעוד כ-[[f:div_min]] דקות.\nאנו מבקשים את שיתוף הפעולה שלכם, אנא הישמעו להוראות צוות הדיילים.",
-   en:"Dear passengers, this is the captain speaking.\nDue to smoke in the cabin, we are diverting to [[f:div_en]].\nWe will land there in approximately [[f:div_min]] minutes.\nWe must have your full cooperation, therefore please follow the instructions of the cabin crew."}
+  {id:"smoke", g:"air", title:"סטייה לשדה משנה",
+   choices:{why:[
+     {tag:"עשן במטוס", he:"עקב בעיית עשן במטוס", en:"Due to smoke in the cabin"},
+     {tag:"מקרה רפואי", he:"עקב מקרה רפואי דחוף של אחד הנוסעים", en:"Due to an urgent medical situation involving one of our passengers"},
+     {tag:"מזג אוויר ביעד", he:"עקב תנאי מזג אוויר שלא מאפשרים נחיתה ב[[f:wx_he]]", en:"Due to weather conditions that do not allow us to land at [[f:wx_en]]"}]},
+   fields:[["div_he","שדה משנה (עברית)"],["div_en","Alternate (English)",null,"ltr"],["div_min","דקות לנחיתה",null,"ltr",true],
+     ["wx_he","שדה היעד (עברית)","dest_he"],["wx_en","Destination (English)","dest_en","ltr"]],
+   he:"נוסעים יקרים מדבר הקברניט, [[c:why]], אנו פונים לנחיתה ב[[f:div_he]].\nננחת שם בעוד כ-[[f:div_min]] דקות.\nאנו מבקשים את שיתוף הפעולה שלכם, אנא הישמעו להוראות צוות הדיילים.",
+   en:"Dear passengers, this is the captain speaking.\n[[c:why]], we are diverting to [[f:div_en]].\nWe will land there in approximately [[f:div_min]] minutes.\nWe must have your full cooperation, therefore please follow the instructions of the cabin crew."}
 ];
 const annVal = (L,a,key) => { const P=paOf(L); P.ann=P.ann||{}; const f=(a.fields||[]).find(x=>x[0]===key); return (P.ann[key]||"").trim() || (f&&f[2] ? (P[f[2]]||"").trim() : ""); };
 const annChoice = (L,a,key) => { const P=paOf(L); P.annc=P.annc||{}; return P.annc[a.id+"."+key]||0; };
 function buildAnn(L, a, lang){
   const out=[];
-  a[lang].split("\n\n").forEach(par=>{
+  // put the chosen wording in first, so a choice can hold its own [[f:...]] fields
+  const src=a[lang].replace(/\[\[c:(\w+)\]\]/g,(m,k)=>a.choices[k][annChoice(L,a,k)][lang]);
+  src.split("\n\n").forEach(par=>{
     const pieces=[];
     par.split(/(\[\[[cf]:\w+\]\])/).forEach(t=>{
       const m=t.match(/^\[\[([cf]):(\w+)\]\]$/);
@@ -665,17 +673,21 @@ function prevBar(wrap, refresh){
 function openAnn(id){
   const L=leg(), P=paOf(L), a=ANN.find(x=>x.id===id); P.ann=P.ann||{}; P.annc=P.annc||{};
   const wrap=el("div",{class:"pa"}), build=el("div",{class:"pabuild",dir:"rtl"}), prevBox=el("div",{class:"paprev"});
-  const refresh=()=>{ save(); prevBox.querySelector(".speech").replaceWith(renderParas(buildAnn(L,a,S.speechLang),S.speechLang)); };
+  // a field shows only while the chosen wording uses it (e.g. the destination for the weather diversion)
+  const used=()=>{ const t=["he","en"].map(lg=>a[lg].replace(/\[\[c:(\w+)\]\]/g,(m,k)=>a.choices[k][annChoice(L,a,k)][lg])).join(" "); return k=>t.includes("[[f:"+k+"]]"); };
+  const syncFields=()=>{ const u=used(); blk.querySelectorAll(".pf[data-k]").forEach(f=>f.hidden=!u(f.dataset.k)); };
+  const refresh=()=>{ save(); syncFields(); prevBox.querySelector(".speech").replaceWith(renderParas(buildAnn(L,a,S.speechLang),S.speechLang)); };
   const blk=el("div",{class:"pblock fixed"}, el("div",{class:"phead"}, a.title));
-  if(a.fields){ const g=el("div",{class:"pgrid two"});
-    a.fields.forEach(([k,lab,fb,dir,num])=>g.append(el("label",{class:"pf"}, el("span",{},lab),
+  const fieldsBlk=()=>{ if(!a.fields) return; const g=el("div",{class:"pgrid two"});
+    a.fields.forEach(([k,lab,fb,dir,num])=>g.append(el("label",{class:"pf","data-k":k}, el("span",{},lab),
       el("input",{value:P.ann[k]||"",dir:dir||"rtl",inputmode:num?"numeric":"text",autocomplete:"off",autocorrect:"off",spellcheck:"false",placeholder:fb?(P[fb]||""):"",
         oninput:e=>{ P.ann[k]=e.target.value; refresh(); }}))));
-    blk.append(g); }
+    blk.append(g); };
   Object.entries(a.choices||{}).forEach(([k,opts])=>{
     const isOn=i=>annChoice(L,a,k)===i;
     blk.append(el("div",{class:"chips"}, ...opts.map((o,i)=>el("button",{class:"chip"+(isOn(i)?" on":""),onclick:e=>{ P.annc[a.id+"."+k]=i; e.currentTarget.parentNode.querySelectorAll(".chip").forEach((c,j)=>c.classList.toggle("on",isOn(j))); refresh(); }}, o.tag))));
   });
+  fieldsBlk(); syncFields();
   if(!a.fields && !a.choices) blk.append(el("p",{class:"hint"},"אין מה למלא – הכריזה מוכנה לקריאה."));
   build.append(blk);
   prevBox.append(prevBar(wrap, refresh), renderParas(buildAnn(L,a,S.speechLang),S.speechLang));
