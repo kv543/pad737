@@ -54,6 +54,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;overflow:hi
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px}
 .card h3{margin:0 0 8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
 .fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+/* landscape iPad: one row; code fields with ⓘ get extra width, ISM gives some up */
+@media (min-width:1000px){.fields{grid-template-columns:1fr 1.3fr 1.3fr 1.3fr 1.7fr repeat(6,1fr)}.fields .f.span2{grid-column:auto}}
 .f{display:flex;flex-direction:column;gap:2px;min-width:0}
 .f label{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .f input{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px;font-size:18px;font-variant-numeric:tabular-nums;min-height:44px}
@@ -162,8 +164,8 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .wcell .item{flex:1;min-width:0}
 .wgrid .item{padding-right:4px}
 .tailrow{position:relative}
-.tailrow input{padding-right:40px}
-.tailinfo{position:absolute;right:2px;top:2px;bottom:2px;width:38px;border:none;background:none;color:var(--accent);font-size:21px;display:grid;place-items:center}
+.tailrow input{padding-right:34px}
+.tailinfo{position:absolute;right:0;top:2px;bottom:2px;width:34px;border:none;background:none;color:var(--accent);font-size:21px;display:grid;place-items:center}
 .tailinfo[hidden]{display:none}
 .tailinfo:not(.known){opacity:.45}
 #sheetBody:has(.apt){display:flex;flex-direction:column;overflow:hidden}
