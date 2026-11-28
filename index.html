@@ -73,12 +73,12 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;overflow:hi
 .flow .item.done .box{width:20px;height:20px;font-size:12px}
 .item.done .box{background:var(--done);border-color:var(--done);color:#fff}
 .wgrid .item.done{background:var(--doneBg);border-color:var(--done)}
+.pushmark{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:8px 16px;border:2px dashed var(--line);border-radius:10px;font-weight:800;font-size:18px;letter-spacing:.12em;color:var(--muted);transition:all .2s}
+.pushmark small{font-size:13px;letter-spacing:.05em;font-weight:700}
+.pushmark.ready{border-style:solid;border-color:var(--done);background:var(--doneBg);color:var(--done);box-shadow:0 0 0 3px rgba(46,160,67,.25)}
 .item.next{background:var(--nextBg);border-color:var(--next);border-width:2px;min-height:60px}
 .item.next .lbl{font-weight:700;font-size:20px}
 .item.next .box{border-color:var(--next)}
-.item.push{justify-content:center;border-width:3px;border-color:var(--text)}
-.item.push .lbl{flex:none;font-weight:800;letter-spacing:.25em}
-.flow .item.push.done{border-width:2px;border-style:solid}
 .progress{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;margin-bottom:8px}
 .progress>div{height:100%;background:var(--done);transition:width .2s}
 textarea{width:100%;min-height:96px;resize:vertical;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px;font:16px/1.35 inherit;font-family:inherit}
@@ -264,6 +264,8 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 const PHASE_END = new Set(["ATIS","Preflight CL","Press. Hyd","Before start CL","PUSH"]);
 const MILESTONES = new Set(["Preflight CL","Before start CL"]);
 const FLOW = ["Cabin log book","Water / waste","2C / Service pax","Security check","NOTOC","ATIS","Preflight CL","Refuel","Dep clearance","Briefing","ATL > Press. Hyd","APU > Disc. Ext.","Loadsheet","OPT","Speech","Doors","Press. Hyd","Before start CL","PUSH","Cabin ready / GPS"];
+// PUSH is not ticked: it is a readiness marker that turns green once every item above it is done.
+const TICK = FLOW.filter(x=>x!=="PUSH");
 const COLD = ["Ex. Inspect.","Prob heat","Temp Corr.","ENG / Wing AI","De-Ice","Run-Up","FC & Flaps","Pre-TO chk"];
 const AFTER_LND = ["ENG Anti Ice","Flaps 15","Trim 5"];
 const FIELDS = [
@@ -305,9 +307,9 @@ function render(){
 function renderTabs(){
   const t = $("#tabs"); t.innerHTML="";
   day().legs.forEach((L,i)=>{
-    const n = FLOW.filter(x=>L.flow[x]).length;
+    const n = TICK.filter(x=>L.flow[x]).length;
     t.append(el("button",{class:"tab"+(i===day().cur?" on":""),onclick:()=>{day().cur=i; save(); render(); $("#main").scrollTop=0;}},
-      (L.f.flt||("Leg "+(i+1))), el("small",{}, n===FLOW.length?"✓":n+"/"+FLOW.length)));
+      (L.f.flt||("Leg "+(i+1))), el("small",{}, n===TICK.length?"✓":n+"/"+TICK.length)));
   });
   $("#addLeg").style.display = viewing ? "none" : "";
 }
@@ -370,14 +372,16 @@ function renderFlow(animate){
   const L = leg(), card = $("#flowcard"); if(!card) return;
   const oldList = card.querySelector(".flow"), oldTop = oldList ? oldList.scrollTop : 0;
   card.innerHTML = "";
-  const done = FLOW.filter(x=>L.flow[x]).length;
-  const nextIdx = FLOW.findIndex(x=>!L.flow[x]);
+  const done = TICK.filter(x=>L.flow[x]).length;
+  const nextIdx = FLOW.findIndex(x=>x!=="PUSH" && !L.flow[x]);
+  const pushAt = FLOW.indexOf("PUSH"), pushReady = FLOW.slice(0,pushAt).every(x=>L.flow[x]);
   card.append(
-    el("h3",{}, el("span",{},"Departure flow  "+done+"/"+FLOW.length), viewing?"":el("button",{class:"linkbtn",onclick:()=>confirmBox("Clear all ticks for this leg?",[["Cancel",()=>{}],["Clear",()=>{L.flow={};save();renderFlow(false);renderTabs();},"danger"]])},"Reset leg")),
-    el("div",{class:"progress"}, el("div",{style:"width:"+(done/FLOW.length*100)+"%"})));
+    el("h3",{}, el("span",{},"Departure flow  "+done+"/"+TICK.length), viewing?"":el("button",{class:"linkbtn",onclick:()=>confirmBox("Clear all ticks for this leg?",[["Cancel",()=>{}],["Clear",()=>{L.flow={};save();renderFlow(false);renderTabs();},"danger"]])},"Reset leg")),
+    el("div",{class:"progress"}, el("div",{style:"width:"+(done/TICK.length*100)+"%"})));
   const fl = el("div",{class:"flow"});
   FLOW.forEach((x,i)=>{
-    const b = itemBtn(x, L.flow, i===nextIdx, x==="PUSH", ()=>{ renderFlow(true); renderTabs(); });
+    if(x==="PUSH"){ fl.append(el("div",{class:"pushmark"+(pushReady?" ready":"")}, el("span",{},"PUSH"), el("small",{}, pushReady?"Ready":""))); fl.append(el("div",{class:"sep"})); return; }
+    const b = itemBtn(x, L.flow, i===nextIdx, false, ()=>{ renderFlow(true); renderTabs(); });
     if(MILESTONES.has(x)) b.classList.add("ms");
     if(i===nextIdx) b.id="nextItem";
     fl.append(b);
