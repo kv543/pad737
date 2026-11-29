@@ -204,6 +204,7 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .docsheet .hd b{flex:1;font-size:18px}
 /* --- Upgrade summary (private doc) --- */
 .docsheet .hd .bsearch{display:flex;align-items:center;gap:6px;flex:0 1 460px}
+.bsearch input::-webkit-search-cancel-button{display:none}
 .bsearch input{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:8px 12px;font-size:17px;min-height:40px}
 #bookCount{font-size:13px;color:var(--muted);min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
 .bookbody{flex:1;min-height:0;display:flex;flex-direction:row-reverse;padding-bottom:env(safe-area-inset-bottom)}
@@ -236,8 +237,8 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .bi .r,.bi b.r{color:var(--danger)}
 .bmain img{display:block;max-width:min(100%,520px);margin:10px auto;border-radius:8px}
 .bmain .pg{font-size:11px;color:var(--muted);float:left}
-::highlight(bookhit){background:#f0b42966;color:inherit}
-::highlight(bookcur){background:#f0b429;color:#000}
+mark.bm{background:#f0b42966;color:inherit;border-radius:3px;padding:0 1px}
+mark.bm.cur{background:#f0b429;color:#000;box-shadow:0 0 0 2px #f0b429}
 .bhit{outline:2px solid transparent}
 .bres{padding:6px 8px;border-radius:8px;cursor:pointer;font-size:14px;line-height:1.35}
 .bres small{display:block;color:var(--muted);font-size:12px}
@@ -314,7 +315,7 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 
 <div class="docsheet" id="docSheet"><div class="hd"><b>❄︎ Winter ops</b><button class="btn" id="docUpdate">Update file</button><button class="btn" id="docHome">Index</button><input type="file" id="docFile" accept=".html,.htm,text/html" hidden><button class="btn" id="docClose">Close</button></div><div class="docbody" id="docBody"></div></div>
 <div class="docsheet" id="bookSheet"><div class="hd"><button class="btn" id="bookToc" aria-label="Contents">☰</button><b id="bookTitle">Upgrade 737</b>
-  <div class="bsearch"><input id="bookQ" type="search" placeholder="חיפוש…" dir="rtl" autocomplete="off" autocorrect="off" spellcheck="false"><span id="bookCount"></span>
+  <div class="bsearch"><button class="btn" id="bookQClear" aria-label="Clear search">✕</button><input id="bookQ" type="search" enterkeyhint="search" placeholder="חיפוש ואז Enter…" dir="rtl" autocomplete="off" autocorrect="off" spellcheck="false"><span id="bookCount"></span>
   <button class="btn" id="bookPrev" aria-label="Previous hit">▲</button><button class="btn" id="bookNext" aria-label="Next hit">▼</button></div>
   <button class="btn" id="bookClose">Close</button></div><div class="bookbody" id="bookBody"></div></div>
 <div class="sheet-bg" id="sheetBg"></div>
@@ -1069,7 +1070,7 @@ async function openBook(){
   if(!body.querySelector(".bmain")) buildBook();
 }
 function buildBook(){
-  const body=$("#bookBody"); body.innerHTML="";
+  const body=$("#bookBody"); body.innerHTML=""; BOOK_IDX=null;
   $("#bookTitle").textContent=BOOK.title||"Upgrade 737";
   const main=el("div",{class:"bmain",id:"bookMain"}), toc=el("nav",{class:"btoc",id:"bookTocNav"});
   let h2box=null, sec=null, items=null, n2=null;
@@ -1086,7 +1087,7 @@ function buildBook(){
       if(n.refs) sec.append(el("div",{class:"brefs"}, ...n.refs.flatMap((r,k)=>k?[el("br"),r]:[r])));
       (h2box||toc).append(el("a",{href:"#"+id,class:"h4","data-id":id}, n.x)); return; }
     if(!sec) addSec(null);
-    if(n.t==="img"){ items.append(el("img",{src:n.src,alt:"",loading:"lazy"})); return; }
+    if(n.t==="img"){ items.append(el("img",{src:n.src,alt:""})); return; }
     const d=el("div",{class:"bi l"+(n.lvl||0)+(n.mark==="d"?" md":n.mark==="o"?" mo":n.mark==="s"?" ms":""),id});
     d.innerHTML=n.x; items.append(d);
   });
@@ -1102,49 +1103,78 @@ function buildBook(){
     toc.querySelectorAll(".on").forEach(x=>x.classList.remove("on")); if(cur){ cur.classList.add("on"); } }); },{passive:true});
   body.append(main, toc);
   if(window.innerWidth<900) body.classList.add("notoc");
-  if($("#bookQ").value) bookSearch();
+  if($("#bookQ").value) { bookLastQ=$("#bookQ").value.trim(); bookSearch(); }
+}
+// Search: the normalised text of every block is cached once; only blocks that match are touched,
+// and each hit is wrapped in a <mark> (the current one in .cur) so it is visible on the iPad too.
+let BOOK_IDX=null;
+function bookIndex(){
+  if(BOOK_IDX) return BOOK_IDX;
+  BOOK_IDX=[...$("#bookMain").querySelectorAll(".bi,h1,h2,h3,h4,.brefs")].map(b=>({b, s:bnorm(b.textContent)}));
+  return BOOK_IDX;
+}
+function bookClear(){
+  const main=$("#bookMain"); if(!main) return;
+  main.querySelectorAll("mark.bm").forEach(m=>{ const p=m.parentNode; p.replaceChild(document.createTextNode(m.textContent), m); p.normalize(); });
+  document.querySelectorAll(".btoc .hits").forEach(x=>x.remove());
+}
+function bookMarkBlock(b, q){
+  // map each normalised character back to its text node and offset
+  const map=[]; let s="";
+  const w=document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+  for(let t=w.nextNode(); t; t=w.nextNode()){ const v=t.data;
+    for(let i=0;i<v.length;i++){ const n=bnorm(v[i]); for(const ch of n){ s+=ch; map.push([t,i]); } } }
+  const segs=[], hits=[];
+  for(let k=s.indexOf(q); k>=0; k=s.indexOf(q,k+q.length)){
+    const hit={b, marks:[]}; hits.push(hit);
+    let a=k; while(a<k+q.length){ let z=a; while(z+1<k+q.length && map[z+1][0]===map[a][0]) z++;
+      segs.push({t:map[a][0], from:map[a][1], to:map[z][1]+1, hit}); a=z+1; }
+  }
+  // wrap from the end so earlier offsets stay valid
+  segs.sort((x,y)=>x.t===y.t ? y.from-x.from : (x.t.compareDocumentPosition(y.t)&Node.DOCUMENT_POSITION_FOLLOWING ? 1 : -1));
+  segs.forEach(g=>{ let t=g.t; if(g.to<t.data.length) t.splitText(g.to); const mid=g.from>0 ? t.splitText(g.from) : t;
+    const m=document.createElement("mark"); m.className="bm"; mid.parentNode.replaceChild(m, mid); m.appendChild(mid); g.hit.marks.unshift(m); });
+  return hits;
 }
 function bookSearch(){
   const main=$("#bookMain"); if(!main) return;
   const q=bnorm($("#bookQ").value.trim());
-  CSS.highlights&&CSS.highlights.delete("bookhit"); CSS.highlights&&CSS.highlights.delete("bookcur");
-  document.querySelectorAll(".btoc .hits").forEach(x=>x.remove());
-  bookHits=[]; bookCur=-1;
+  bookClear(); bookHits=[]; bookCur=-1;
   if(q.length<2){ $("#bookCount").textContent=""; return; }
-  const walker=document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
-  // collect text per block element so a match may span <b>/<u> boundaries
-  const blocks=new Map();
-  for(let t=walker.nextNode(); t; t=walker.nextNode()){ const b=t.parentElement.closest(".bi,h1,h2,h3,h4,.brefs"); if(!b) continue; if(!blocks.has(b)) blocks.set(b,[]); blocks.get(b).push(t); }
-  blocks.forEach((texts,b)=>{
-    let s="", map=[];
-    texts.forEach(t=>{ const v=t.data; for(let i=0;i<v.length;i++){ const c=v[i]; if(BIDI1.test(c)) continue; const n=bnorm(c); for(const ch of n){ s+=ch; map.push([t,i]); } } });
-    let k=s.indexOf(q);
-    while(k>=0){ const a=map[k], z=map[k+q.length-1]; const r=new Range(); r.setStart(a[0],a[1]); r.setEnd(z[0],z[1]+1); bookHits.push({r,b}); k=s.indexOf(q,k+q.length); }
-  });
-  bookHits.sort((x,y)=>x.b.compareDocumentPosition(y.b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:x.b===y.b?0:1);
-  if(window.Highlight&&CSS.highlights) CSS.highlights.set("bookhit", new Highlight(...bookHits.map(h=>h.r)));
-  $("#bookCount").textContent=bookHits.length?("0/"+bookHits.length):"אין";
-  // hit counts next to the contents entries (per h3 / h2)
+  const MAX=400;
+  for(const x of bookIndex()){ if(bookHits.length>=MAX) break; if(x.s.includes(q)) bookHits.push(...bookMarkBlock(x.b,q)); }
+  $("#bookCount").textContent=bookHits.length ? ("1/"+bookHits.length+(bookHits.length>=MAX?"+":"")) : "אין";
+  // hit counts next to the contents entries (chapter and part)
   const counts=new Map(), add=id=>counts.set(id,(counts.get(id)||0)+1);
-  const heads=[...main.querySelectorAll("h2,h3")];
-  bookHits.forEach(h=>{ let o2=null,o3=null; for(const hd of heads){ if(hd===h.b||hd.compareDocumentPosition(h.b)&Node.DOCUMENT_POSITION_FOLLOWING){ if(hd.tagName==="H2"){o2=hd;o3=null;} else o3=hd; } else break; }
-    if(o2) add(o2.id); if(o3) add(o3.id); });
+  let o2=null,o3=null, hi=0;
+  for(const hd of main.querySelectorAll("h2,h3,mark.bm")){
+    if(hd.tagName==="H2"){ o2=hd; o3=null; } else if(hd.tagName==="H3") o3=hd;
+    else if(bookHits[hi] && bookHits[hi].marks[0]===hd){ hi++; if(o2) add(o2.id); if(o3) add(o3.id); }
+  }
   counts.forEach((c,id)=>{ const a=document.querySelector('.btoc [data-id="'+id+'"]'); if(a) a.prepend(el("span",{class:"hits"},String(c))); });
   if(bookHits.length) bookGo(0);
 }
 function bookGo(i){
   if(!bookHits.length) return;
+  if(bookCur>=0) bookHits[bookCur].marks.forEach(m=>m.classList.remove("cur"));
   bookCur=(i+bookHits.length)%bookHits.length; const h=bookHits[bookCur];
-  if(window.Highlight&&CSS.highlights) CSS.highlights.set("bookcur", new Highlight(h.r));
-  const main=$("#bookMain"), rect=h.r.getBoundingClientRect(), mr=main.getBoundingClientRect();
-  main.scrollTo({top:main.scrollTop+rect.top-mr.top-mr.height/3});
+  h.marks.forEach(m=>m.classList.add("cur"));
+  const main=$("#bookMain");
+  const go=()=>{ const r=h.marks[0].getBoundingClientRect(), mr=main.getBoundingClientRect(); main.scrollTo({top:main.scrollTop+r.top-mr.top-mr.height/3}); };
+  go(); requestAnimationFrame(go);
   $("#bookCount").textContent=(bookCur+1)+"/"+bookHits.length;
 }
 $("#bookBtn").onclick=()=>openBook();
 $("#bookClose").onclick=()=>$("#bookSheet").classList.remove("open");
 $("#bookToc").onclick=()=>$("#bookBody").classList.toggle("notoc");
-{ let qt=0; $("#bookQ").addEventListener("input",()=>{ clearTimeout(qt); qt=setTimeout(bookSearch,250); }); }
-$("#bookQ").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); if(!bookHits.length) bookSearch(); else bookGo(bookCur+(e.shiftKey?-1:1)); $("#bookQ").blur(); } });
+// search runs only on Enter (the keyboard's Search key); Enter again on the same words goes to the next hit
+let bookLastQ="";
+$("#bookQ").addEventListener("keydown",e=>{ if(e.key!=="Enter") return; e.preventDefault();
+  const q=$("#bookQ").value.trim();
+  if(q && q===bookLastQ && bookHits.length) bookGo(bookCur+(e.shiftKey?-1:1)); else { bookLastQ=q; bookSearch(); }
+  $("#bookQ").blur(); });
+$("#bookQ").addEventListener("search",()=>{ if(!$("#bookQ").value){ bookLastQ=""; bookSearch(); } });
+$("#bookQClear").onclick=()=>{ $("#bookQ").value=""; bookLastQ=""; bookSearch(); };
 $("#bookNext").onclick=()=>bookGo(bookCur+1);
 $("#bookPrev").onclick=()=>bookGo(bookCur-1);
 
