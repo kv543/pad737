@@ -228,11 +228,15 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .bsec h4{grid-column:1;margin:0 0 4px;font-size:17px;color:var(--winter)}
 .bsec .brefs{grid-column:2;grid-row:1/span 2;font-size:12px;line-height:1.35;color:var(--muted);direction:ltr;text-align:left;border-right:2px solid var(--line);padding-right:8px}
 .bsec .bitems{grid-column:1}
-.bi{font-size:16.5px;line-height:1.5;margin:2px 0;padding-right:20px;position:relative}
-.bi.l1{padding-right:42px}.bi.l2{padding-right:64px}
+.bi{font-size:16.5px;line-height:1.55;margin:3px 0;padding-right:20px;position:relative}
+.bi.l1{padding-right:44px}.bi.l2{padding-right:68px}
 .bi.md::before,.bi.mo::before,.bi.ms::before{position:absolute;right:4px;color:var(--muted)}
 .bi.md::before{content:"•"}.bi.mo::before{content:"○";font-size:12px;top:3px}.bi.ms::before{content:"▪";font-size:13px}
-.bi.l1::before{right:26px}.bi.l2::before{right:48px}
+.bi.l1::before{right:28px}.bi.l2::before{right:52px}
+.bi.nn{padding-right:36px}.bi.nn.l1{padding-right:62px}.bi.nn.l2{padding-right:92px}
+.bi .num{position:absolute;right:0;top:0;width:32px;direction:rtl;unicode-bidi:isolate;text-align:right;white-space:nowrap;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.bi.l1 .num{right:28px;font-weight:600}.bi.l2 .num{right:56px;width:34px;font-weight:600;color:var(--muted)}
+.bi.nn.l0{margin-top:10px}
 .bi u{text-decoration-color:var(--accent);text-underline-offset:3px}
 .bi .r,.bi b.r{color:var(--danger)}
 .bmain img{display:block;max-width:min(100%,520px);margin:10px auto;border-radius:8px}
@@ -1088,8 +1092,8 @@ function buildBook(){
       (h2box||toc).append(el("a",{href:"#"+id,class:"h4","data-id":id}, n.x)); return; }
     if(!sec) addSec(null);
     if(n.t==="img"){ items.append(el("img",{src:n.src,alt:""})); return; }
-    const d=el("div",{class:"bi l"+(n.lvl||0)+(n.mark==="d"?" md":n.mark==="o"?" mo":n.mark==="s"?" ms":""),id});
-    d.innerHTML=n.x; items.append(d);
+    const d=el("div",{class:"bi l"+(n.lvl||0)+(n.num?" nn":n.mark==="d"?" md":n.mark==="o"?" mo":n.mark==="s"?" ms":""),id});
+    d.innerHTML=n.x; if(n.num) d.prepend(el("span",{class:"num"},n.num+".")); items.append(d);
   });
   main.append(el("p",{class:"hint",style:"margin-top:30px"}, (BOOK.source||"")+" · ", el("button",{class:"linkbtn",onclick:()=>$("#melFile").click()},"עדכון קובץ")));
   toc.addEventListener("click",e=>{ const t=e.target.closest("[data-id]"); if(!t) return; if(t.tagName==="A") e.preventDefault();
