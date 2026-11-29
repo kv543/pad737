@@ -202,6 +202,48 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .docsheet.open{visibility:visible;transform:none;transition:transform .2s}
 .docsheet .hd{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
 .docsheet .hd b{flex:1;font-size:18px}
+/* --- Upgrade summary (private doc) --- */
+.docsheet .hd .bsearch{display:flex;align-items:center;gap:6px;flex:0 1 460px}
+.bsearch input{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:8px 12px;font-size:17px;min-height:40px}
+#bookCount{font-size:13px;color:var(--muted);min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
+.bookbody{flex:1;min-height:0;display:flex;flex-direction:row-reverse;padding-bottom:env(safe-area-inset-bottom)}
+.btoc{flex:none;width:300px;overflow:auto;border-left:1px solid var(--line);padding:8px 6px 24px;direction:rtl;font-size:15px}
+.bookbody.notoc .btoc{display:none}
+.btoc details{margin:0}
+.btoc summary{list-style:none;cursor:pointer;padding:7px 8px;border-radius:8px;font-weight:700}
+.btoc summary::-webkit-details-marker{display:none}
+.btoc summary::before{content:"◂";display:inline-block;width:16px;color:var(--muted);transition:transform .15s}
+.btoc details[open]>summary::before{transform:rotate(-90deg)}
+.btoc a{display:block;padding:6px 8px 6px 8px;border-radius:8px;color:var(--text);text-decoration:none;line-height:1.3}
+.btoc a.h3{font-weight:600;padding-right:24px}
+.btoc a.h4{color:var(--muted);font-size:14px;padding-right:40px}
+.btoc a.on,.btoc summary.on{background:var(--nextBg);color:var(--next)}
+.btoc .hits{float:left;font-size:12px;color:var(--next);font-weight:700}
+.bmain{flex:1;min-width:0;overflow:auto;direction:rtl;padding:8px 22px 60vh;scroll-padding-top:12px}
+.bmain h1{font-size:24px;margin:10px 0 4px}
+.bmain h2{font-size:21px;margin:26px 0 8px;padding:6px 12px;background:var(--accent);color:#fff;border-radius:8px}
+.bmain h3{font-size:19px;margin:20px 0 6px;color:var(--accent);border-bottom:2px solid var(--line);padding-bottom:4px}
+.bsec{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:4px 16px;margin:14px 0 6px;padding:10px 0 2px;border-top:1px solid var(--line)}
+.bsec h4{grid-column:1;margin:0 0 4px;font-size:17px;color:var(--winter)}
+.bsec .brefs{grid-column:2;grid-row:1/span 2;font-size:12px;line-height:1.35;color:var(--muted);direction:ltr;text-align:left;border-right:2px solid var(--line);padding-right:8px}
+.bsec .bitems{grid-column:1}
+.bi{font-size:16.5px;line-height:1.5;margin:2px 0;padding-right:20px;position:relative}
+.bi.l1{padding-right:42px}.bi.l2{padding-right:64px}
+.bi.md::before,.bi.mo::before,.bi.ms::before{position:absolute;right:4px;color:var(--muted)}
+.bi.md::before{content:"•"}.bi.mo::before{content:"○";font-size:12px;top:3px}.bi.ms::before{content:"▪";font-size:13px}
+.bi.l1::before{right:26px}.bi.l2::before{right:48px}
+.bi u{text-decoration-color:var(--accent);text-underline-offset:3px}
+.bi .r,.bi b.r{color:var(--danger)}
+.bmain img{display:block;max-width:min(100%,520px);margin:10px auto;border-radius:8px}
+.bmain .pg{font-size:11px;color:var(--muted);float:left}
+::highlight(bookhit){background:#f0b42966;color:inherit}
+::highlight(bookcur){background:#f0b429;color:#000}
+.bhit{outline:2px solid transparent}
+.bres{padding:6px 8px;border-radius:8px;cursor:pointer;font-size:14px;line-height:1.35}
+.bres small{display:block;color:var(--muted);font-size:12px}
+.bres.on{background:var(--nextBg)}
+@media (max-width:900px){.btoc{position:absolute;z-index:2;background:var(--panel);height:100%;box-shadow:0 0 30px rgba(0,0,0,.4)}.bsec{grid-template-columns:1fr}.bsec .brefs{grid-column:1;grid-row:auto;border:none;padding:0}}
+
 .docbody{flex:1;min-height:0;position:relative;padding-bottom:env(safe-area-inset-bottom)}
 .docempty{max-width:520px;margin:12vh auto;text-align:center;font-size:18px;padding:0 16px}
 .docbody iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
@@ -264,12 +306,17 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
     <button class="btn" id="addLeg">+ Leg</button>
     <button class="btn" id="winterBtn">❄︎ Winter</button>
     <button class="btn" id="melBtn">MEL</button><input type="file" id="melFile" accept=".json,application/json" hidden>
+    <button class="btn" id="bookBtn">📘 Upgrade</button>
     <button class="btn" id="speechBtn">PA</button>
     <button class="btn" id="menuBtn">☰</button>
   </header>
 </div>
 
 <div class="docsheet" id="docSheet"><div class="hd"><b>❄︎ Winter ops</b><button class="btn" id="docUpdate">Update file</button><button class="btn" id="docHome">Index</button><input type="file" id="docFile" accept=".html,.htm,text/html" hidden><button class="btn" id="docClose">Close</button></div><div class="docbody" id="docBody"></div></div>
+<div class="docsheet" id="bookSheet"><div class="hd"><button class="btn" id="bookToc" aria-label="Contents">☰</button><b id="bookTitle">Upgrade 737</b>
+  <div class="bsearch"><input id="bookQ" type="search" placeholder="חיפוש…" dir="rtl" autocomplete="off" autocorrect="off" spellcheck="false"><span id="bookCount"></span>
+  <button class="btn" id="bookPrev" aria-label="Previous hit">▲</button><button class="btn" id="bookNext" aria-label="Next hit">▼</button></div>
+  <button class="btn" id="bookClose">Close</button></div><div class="bookbody" id="bookBody"></div></div>
 <div class="sheet-bg" id="sheetBg"></div>
 <div class="sheet" id="sheet">
   <div class="hd"><b id="sheetTitle"></b><span id="sheetActions"></span><button class="btn" id="sheetClose">Close</button></div>
@@ -860,8 +907,8 @@ $("#winterBtn").onclick=()=>{ S.winter=!S.winter; save(); render(); };
    it is kept in IndexedDB on the iPad and rendered by departure phase. */
 $("#melBtn").onclick=()=>openMEL();
 $("#melFile").addEventListener("change",async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return;
-  try{ const k=await importPrivate(f); if(k==="mel") openMEL(); else if(k==="airports"){ if(aptPending&&aptFind(aptPending.v)) openAirport(aptPending.v,aptPending.role); else toast("קובץ השדות נטען ("+Object.keys(APTS).length+" שדות)."); if(aptImported&&aptImported.skipped.length) toast("לא זוהה קוד שדה בכותרת של: "+aptImported.skipped.join(", ")); aptImported=null; } else openFleet(fleetTail); }
-  catch(err){ toast("הקובץ שנבחר אינו קובץ של האפליקציה (mel-737.json, fleet-737.json או airports-737.json)."); } });
+  try{ const k=await importPrivate(f); if(k==="mel") openMEL(); else if(k==="tanchum") openBook(); else if(k==="airports"){ if(aptPending&&aptFind(aptPending.v)) openAirport(aptPending.v,aptPending.role); else toast("קובץ השדות נטען ("+Object.keys(APTS).length+" שדות)."); if(aptImported&&aptImported.skipped.length) toast("לא זוהה קוד שדה בכותרת של: "+aptImported.skipped.join(", ")); aptImported=null; } else openFleet(fleetTail); }
+  catch(err){ toast("הקובץ שנבחר אינו קובץ של האפליקציה (mel-737.json, fleet-737.json, tanchum-737.json או קובץ השדות)."); } });
 /* ---------- Airport notes (Yuval's own notes; kept only on the iPad, keyed by ICAO, found by IATA or ICAO) ---------- */
 let APTS={};
 const aptAll = async()=>{ try{ return (await idb("readonly",st=>st.get("airports")))||{}; }catch(e){ return {}; } };
@@ -1006,6 +1053,101 @@ function aptExport(){
   const u=URL.createObjectURL(blob), a=el("a",{href:u,download:"airports-737.json"}); document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000);
 }
 
+/* ---------- Upgrade 737 summary (Ofir Nahum): private JSON (kind pad737-doc), kept in IndexedDB, searchable ---------- */
+const BIDI_RE=/[‎‏‪-‮⁦-⁩]/g, BIDI1=/[‎‏‪-‮⁦-⁩]/;
+// for search: no bidi marks, no niqqud, one kind of quote/dash, lower case
+const bnorm=t=>t.replace(BIDI_RE,"").replace(/[֑-ׇ]/g,"").replace(/[״"“”]/g,'"').replace(/[׳'‘’`]/g,"'").replace(/[–—]/g,"-").toLowerCase();
+let BOOK=null, bookHits=[], bookCur=-1;
+async function openBook(){
+  if(!BOOK){ try{ BOOK=await idb("readonly",st=>st.get("tanchum")); }catch(e){} }
+  const body=$("#bookBody"); $("#bookSheet").classList.add("open");
+  if(!BOOK){ body.innerHTML="";
+    body.append(el("div",{class:"docempty",dir:"rtl"}, el("p",{},"סיכום האפגרייד עוד לא נטען לאפליקציה."),
+      el("p",{class:"hint"},"טוענים פעם אחת את הקובץ tanchum-737.json מ-Files (אחרי AirDrop). הוא נשמר רק באייפד הזה."),
+      el("button",{class:"btn primary",onclick:()=>$("#melFile").click()},"טען קובץ")));
+    return; }
+  if(!body.querySelector(".bmain")) buildBook();
+}
+function buildBook(){
+  const body=$("#bookBody"); body.innerHTML="";
+  $("#bookTitle").textContent=BOOK.title||"Upgrade 737";
+  const main=el("div",{class:"bmain",id:"bookMain"}), toc=el("nav",{class:"btoc",id:"bookTocNav"});
+  let h2box=null, sec=null, items=null, n2=null;
+  const addSec=(h4)=>{ sec=el("section",{class:"bsec"}); if(h4) sec.append(h4); items=el("div",{class:"bitems"}); sec.append(items); main.append(sec); };
+  BOOK.nodes.forEach((n,i)=>{
+    const id="bk"+i;
+    if(n.t==="h1"||n.t==="h2"||n.t==="h3"){
+      const h=el(n.t,{id}, n.x); main.append(h); sec=null;
+      if(n.t==="h2"){ n2=el("details",{}, el("summary",{"data-id":id}, n.x)); toc.append(n2); h2box=n2; }
+      else if(n.t==="h3") (h2box||toc).append(el("a",{href:"#"+id,class:"h3","data-id":id}, n.x));
+      if(n.refs) { addSec(null); sec.prepend(el("div",{class:"brefs"}, ...n.refs.flatMap((r,k)=>k?[el("br"),r]:[r]))); }
+      return; }
+    if(n.t==="h4"){ const h=el("h4",{id}, n.x); addSec(h);
+      if(n.refs) sec.append(el("div",{class:"brefs"}, ...n.refs.flatMap((r,k)=>k?[el("br"),r]:[r])));
+      (h2box||toc).append(el("a",{href:"#"+id,class:"h4","data-id":id}, n.x)); return; }
+    if(!sec) addSec(null);
+    if(n.t==="img"){ items.append(el("img",{src:n.src,alt:"",loading:"lazy"})); return; }
+    const d=el("div",{class:"bi l"+(n.lvl||0)+(n.mark==="d"?" md":n.mark==="o"?" mo":n.mark==="s"?" ms":""),id});
+    d.innerHTML=n.x; items.append(d);
+  });
+  main.append(el("p",{class:"hint",style:"margin-top:30px"}, (BOOK.source||"")+" · ", el("button",{class:"linkbtn",onclick:()=>$("#melFile").click()},"עדכון קובץ")));
+  toc.addEventListener("click",e=>{ const t=e.target.closest("[data-id]"); if(!t) return; if(t.tagName==="A") e.preventDefault();
+    if(t.tagName==="SUMMARY" && t.parentNode.open) return; // closing: just collapse
+    const target=document.getElementById(t.dataset.id); if(target) main.scrollTo({top:target.offsetTop-8});
+    if(window.innerWidth<900 && t.tagName==="A") body.classList.add("notoc"); });
+  // follow the reading position in the contents
+  let tick=0; main.addEventListener("scroll",()=>{ if(tick) return; tick=requestAnimationFrame(()=>{ tick=0;
+    const top=main.scrollTop+20; let cur=null;
+    toc.querySelectorAll("[data-id]").forEach(a=>{ const t=document.getElementById(a.dataset.id); if(t&&t.offsetTop<=top) cur=a; });
+    toc.querySelectorAll(".on").forEach(x=>x.classList.remove("on")); if(cur){ cur.classList.add("on"); } }); },{passive:true});
+  body.append(main, toc);
+  if(window.innerWidth<900) body.classList.add("notoc");
+  if($("#bookQ").value) bookSearch();
+}
+function bookSearch(){
+  const main=$("#bookMain"); if(!main) return;
+  const q=bnorm($("#bookQ").value.trim());
+  CSS.highlights&&CSS.highlights.delete("bookhit"); CSS.highlights&&CSS.highlights.delete("bookcur");
+  document.querySelectorAll(".btoc .hits").forEach(x=>x.remove());
+  bookHits=[]; bookCur=-1;
+  if(q.length<2){ $("#bookCount").textContent=""; return; }
+  const walker=document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+  // collect text per block element so a match may span <b>/<u> boundaries
+  const blocks=new Map();
+  for(let t=walker.nextNode(); t; t=walker.nextNode()){ const b=t.parentElement.closest(".bi,h1,h2,h3,h4,.brefs"); if(!b) continue; if(!blocks.has(b)) blocks.set(b,[]); blocks.get(b).push(t); }
+  blocks.forEach((texts,b)=>{
+    let s="", map=[];
+    texts.forEach(t=>{ const v=t.data; for(let i=0;i<v.length;i++){ const c=v[i]; if(BIDI1.test(c)) continue; const n=bnorm(c); for(const ch of n){ s+=ch; map.push([t,i]); } } });
+    let k=s.indexOf(q);
+    while(k>=0){ const a=map[k], z=map[k+q.length-1]; const r=new Range(); r.setStart(a[0],a[1]); r.setEnd(z[0],z[1]+1); bookHits.push({r,b}); k=s.indexOf(q,k+q.length); }
+  });
+  bookHits.sort((x,y)=>x.b.compareDocumentPosition(y.b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:x.b===y.b?0:1);
+  if(window.Highlight&&CSS.highlights) CSS.highlights.set("bookhit", new Highlight(...bookHits.map(h=>h.r)));
+  $("#bookCount").textContent=bookHits.length?("0/"+bookHits.length):"אין";
+  // hit counts next to the contents entries (per h3 / h2)
+  const counts=new Map(), add=id=>counts.set(id,(counts.get(id)||0)+1);
+  const heads=[...main.querySelectorAll("h2,h3")];
+  bookHits.forEach(h=>{ let o2=null,o3=null; for(const hd of heads){ if(hd===h.b||hd.compareDocumentPosition(h.b)&Node.DOCUMENT_POSITION_FOLLOWING){ if(hd.tagName==="H2"){o2=hd;o3=null;} else o3=hd; } else break; }
+    if(o2) add(o2.id); if(o3) add(o3.id); });
+  counts.forEach((c,id)=>{ const a=document.querySelector('.btoc [data-id="'+id+'"]'); if(a) a.prepend(el("span",{class:"hits"},String(c))); });
+  if(bookHits.length) bookGo(0);
+}
+function bookGo(i){
+  if(!bookHits.length) return;
+  bookCur=(i+bookHits.length)%bookHits.length; const h=bookHits[bookCur];
+  if(window.Highlight&&CSS.highlights) CSS.highlights.set("bookcur", new Highlight(h.r));
+  const main=$("#bookMain"), rect=h.r.getBoundingClientRect(), mr=main.getBoundingClientRect();
+  main.scrollTo({top:main.scrollTop+rect.top-mr.top-mr.height/3});
+  $("#bookCount").textContent=(bookCur+1)+"/"+bookHits.length;
+}
+$("#bookBtn").onclick=()=>openBook();
+$("#bookClose").onclick=()=>$("#bookSheet").classList.remove("open");
+$("#bookToc").onclick=()=>$("#bookBody").classList.toggle("notoc");
+{ let qt=0; $("#bookQ").addEventListener("input",()=>{ clearTimeout(qt); qt=setTimeout(bookSearch,250); }); }
+$("#bookQ").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); if(!bookHits.length) bookSearch(); else bookGo(bookCur+(e.shiftKey?-1:1)); $("#bookQ").blur(); } });
+$("#bookNext").onclick=()=>bookGo(bookCur+1);
+$("#bookPrev").onclick=()=>bookGo(bookCur-1);
+
 /* ---------- Aircraft configuration differences (private import, like the MEL) ---------- */
 let FLEET=null;
 (async()=>{ try{ FLEET=await idb("readonly",st=>st.get("fleet")); }catch(e){} if(FLEET) render(); })();
@@ -1019,6 +1161,7 @@ function tailKey(v){
 async function importPrivate(f){
   const d=JSON.parse(await f.text());
   if(d.kind==="pad737-mel"){ await idb("readwrite",st=>st.put(d,"mel")); return "mel"; }
+  if(d.kind==="pad737-doc"&&d.id==="tanchum"){ await idb("readwrite",st=>st.put(d,"tanchum")); BOOK=d; $("#bookBody").innerHTML=""; return "tanchum"; }
   if(d.kind==="pad737-notes-html"){ const r=await importNotes(d); aptImported=r; return "airports"; }
   if(d.kind==="pad737-airports"){ const cur=await aptAll(); Object.assign(cur,d.airports); await aptSave(cur); render(); return "airports"; }
     if(d.kind==="pad737-fleet"){ await idb("readwrite",st=>st.put(d,"fleet")); FLEET=d; render(); return "fleet"; }
