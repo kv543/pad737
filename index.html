@@ -202,6 +202,23 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .docsheet.open{visibility:visible;transform:none;transition:transform .2s}
 .docsheet .hd{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
 .docsheet .hd b{flex:1;font-size:18px}
+/* --- DG / special load IMP codes --- */
+.dg{display:flex;flex-direction:column;gap:14px}
+.dgin{display:grid;grid-template-columns:repeat(5,minmax(0,120px)) auto;gap:10px;align-items:center}
+.dgin input{min-width:0;height:56px;text-align:center;font:700 26px/1 ui-monospace,Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;background:var(--panel2);border:2px solid var(--line);border-radius:12px;color:var(--text)}
+.dgin input:focus{outline:none;border-color:var(--accent)}
+.dgin input.bad{border-color:var(--danger)}
+.dgtab{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:17px}
+.dgtab th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;font-weight:600;padding:0 12px}
+.dgtab td{background:var(--panel2);padding:12px;vertical-align:middle;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.dgtab td:first-child{border-left:1px solid var(--line);border-radius:10px 0 0 10px;font:700 20px ui-monospace,Menlo,monospace;width:80px}
+.dgtab td:last-child{border-right:1px solid var(--line);border-radius:0 10px 10px 0}
+.dgtab .t{display:inline-block;min-width:38px;text-align:center;padding:3px 8px;border-radius:7px;font-weight:800;font-size:14px;border:1px solid var(--line)}
+.dgtab .t.DG{background:var(--danger);border-color:var(--danger);color:#fff}
+.dgtab .yes{font-weight:800;color:var(--next)}
+.dgtab .no{color:var(--muted)}
+.dgtab tr.miss td{color:var(--danger)}
+@media (max-width:820px){.dgin{grid-template-columns:repeat(5,minmax(0,1fr))}.dgin .linkbtn{grid-column:1/-1}}
 /* --- QRH notes --- */
 .qlist{flex:none;width:290px;overflow:auto;border-left:1px solid var(--line);padding:8px 6px 24px;font-size:15.5px}
 #qrhBody.notoc .qlist{display:none}
@@ -342,6 +359,7 @@ mark.bm.cur{background:#f0b429;color:#000;box-shadow:0 0 0 2px #f0b429}
     <button class="btn" id="melBtn">MEL</button><input type="file" id="melFile" accept=".json,application/json" hidden>
     <button class="btn" id="bookBtn">📘 Upgrade</button>
     <button class="btn" id="qrhBtn">QRH</button>
+    <button class="btn" id="dgBtn">DG Codes</button>
     <button class="btn" id="speechBtn">PA</button>
     <button class="btn" id="menuBtn">☰</button>
   </header>
@@ -946,8 +964,8 @@ $("#winterBtn").onclick=()=>{ S.winter=!S.winter; save(); render(); };
    it is kept in IndexedDB on the iPad and rendered by departure phase. */
 $("#melBtn").onclick=()=>openMEL();
 $("#melFile").addEventListener("change",async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return;
-  try{ const k=await importPrivate(f); if(k==="mel") openMEL(); else if(k==="tanchum") openBook(); else if(k==="qrh") openQRH(); else if(k==="airports"){ if(aptPending&&aptFind(aptPending.v)) openAirport(aptPending.v,aptPending.role); else toast("קובץ השדות נטען ("+Object.keys(APTS).length+" שדות)."); if(aptImported&&aptImported.skipped.length) toast("לא זוהה קוד שדה בכותרת של: "+aptImported.skipped.join(", ")); aptImported=null; } else openFleet(fleetTail); }
-  catch(err){ toast("הקובץ שנבחר אינו קובץ של האפליקציה (mel-737.json, fleet-737.json, tanchum-737.json, קובץ השדות או קובץ ה-QRH)."); } });
+  try{ const k=await importPrivate(f); if(k==="mel") openMEL(); else if(k==="tanchum") openBook(); else if(k==="qrh") openQRH(); else if(k==="dg") openDG(); else if(k==="airports"){ if(aptPending&&aptFind(aptPending.v)) openAirport(aptPending.v,aptPending.role); else toast("קובץ השדות נטען ("+Object.keys(APTS).length+" שדות)."); if(aptImported&&aptImported.skipped.length) toast("לא זוהה קוד שדה בכותרת של: "+aptImported.skipped.join(", ")); aptImported=null; } else openFleet(fleetTail); }
+  catch(err){ toast("הקובץ שנבחר אינו קובץ של האפליקציה (mel-737.json, fleet-737.json, tanchum-737.json, dg-codes-737.json, קובץ השדות או קובץ ה-QRH)."); } });
 /* ---------- Airport notes (Yuval's own notes; kept only on the iPad, keyed by ICAO, found by IATA or ICAO) ---------- */
 let APTS={};
 const aptAll = async()=>{ try{ return (await idb("readonly",st=>st.get("airports")))||{}; }catch(e){ return {}; } };
@@ -1216,6 +1234,47 @@ $("#bookQClear").onclick=()=>{ $("#bookQ").value=""; bookLastQ=""; bookSearch();
 $("#bookNext").onclick=()=>bookGo(bookCur+1);
 $("#bookPrev").onclick=()=>bookGo(bookCur-1);
 
+/* ---------- DG Codes: the IMP code summary (private file kind pad737-dg), up to 5 codes per leg ---------- */
+let DG=null;
+(async()=>{ try{ DG=await idb("readonly",st=>st.get("dg")); }catch(e){} })();
+// a Hebrew keyboard types the letter on the same key: ש->A, נ->B ...
+const HEB_KEYS={"ש":"A","נ":"B","ב":"C","ג":"D","ק":"E","כ":"F","ע":"G","י":"H","ן":"I","ח":"J","ל":"K","ך":"L","צ":"M","מ":"N","ם":"O","פ":"P","/":"Q","ר":"R","ד":"S","א":"T","ו":"U","ה":"V","'":"W","ס":"X","ט":"Y","ז":"Z"};
+const dgNorm=v=>[...(v||"")].map(c=>HEB_KEYS[c]||c).join("").toUpperCase().replace(/[^A-Z]/g,"").slice(0,3);
+async function openDG(){
+  if(!DG){ try{ DG=await idb("readonly",st=>st.get("dg")); }catch(e){} }
+  $("#sheet").classList.add("wide");
+  if(!DG){
+    openSheet("DG Codes", el("div",{class:"docempty",dir:"rtl"},
+      el("p",{},"טבלת קודי ה-IMP עוד לא נטענה לאפליקציה."),
+      el("p",{class:"hint"},"טוענים פעם אחת את הקובץ dg-codes-737.json מ-Files. הוא נשמר רק באייפד הזה."),
+      el("button",{class:"btn primary",onclick:()=>$("#melFile").click()},"טען קובץ")));
+    return; }
+  const L=leg(); if(!Array.isArray(L.dg)) L.dg=["","","","",""];
+  const ins=[], tab=el("table",{class:"dgtab"});
+  const draw=()=>{ tab.innerHTML="";
+    const codes=L.dg.filter(c=>c.length===3);
+    if(!codes.length){ tab.append(el("tr",{},el("td",{class:"hint",style:"background:none;border:none"},"מקלידים קוד בן 3 אותיות, למשל DIP או RLI."))); return; }
+    tab.append(el("tr",{}, el("th",{},"Code"), ...DG.cols.map(c=>el("th",{},c))));
+    codes.forEach(c=>{ const r=DG.codes[c];
+      if(!r){ tab.append(el("tr",{class:"miss"}, el("td",{},c), el("td",{colspan:DG.cols.length},"Not in the IMP code list"))); return; }
+      tab.append(el("tr",{}, el("td",{},c), el("td",{},r[0]), el("td",{},el("span",{class:"t "+r[1]},r[1])),
+        el("td",{class:/^yes/i.test(r[2])?"yes":"no"},r[2]), el("td",{},r[3]))); });
+  };
+  L.dg.forEach((v,i)=>{ const inp=el("input",{value:v,maxlength:6,autocapitalize:"characters",autocomplete:"off",autocorrect:"off",spellcheck:"false",enterkeyhint:i<4?"next":"done","aria-label":"Code "+(i+1)});
+    inp.addEventListener("input",()=>{ const c=dgNorm(inp.value); inp.value=c; L.dg[i]=c; save();
+      inp.classList.toggle("bad", c.length===3&&!DG.codes[c]); draw();
+      if(c.length===3&&ins[i+1]&&!ins[i+1].value) ins[i+1].focus(); });
+    inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); if(ins[i+1]) ins[i+1].focus(); else inp.blur(); }
+      if(e.key==="Backspace"&&!inp.value&&ins[i-1]){ e.preventDefault(); ins[i-1].focus(); } });
+    inp.classList.toggle("bad", v.length===3&&!DG.codes[v]); ins.push(inp); });
+  const clear=el("button",{class:"linkbtn",onclick:()=>{ L.dg=["","","","",""]; save(); ins.forEach(x=>{x.value="";x.classList.remove("bad");}); draw(); ins[0].focus(); }},"ניקוי");
+  draw();
+  openSheet("DG Codes · Leg "+(day().cur+1), el("div",{class:"dg"}, el("div",{class:"dgin"}, ...ins, clear), tab,
+    el("p",{class:"hint"}, DG.source+" · ", el("button",{class:"linkbtn",onclick:()=>$("#melFile").click()},"עדכון קובץ"))));
+  if(!L.dg[0]) setTimeout(()=>ins[0].focus(),250);
+}
+$("#dgBtn").onclick=()=>openDG();
+
 /* ---------- QRH: Yuval's own notes (a Notes folder "QRH", one note per QRH section, several checklists in each), kept only on the iPad ---------- */
 let QRH=null, qrhCur=0, qrhHits=null, qrhQ="", qrhHit=0, qrhOpen={};
 const qrhNum=n=>{ const m=n.name.match(/section\s*(\d+)/i); return m?+m[1]:999; };
@@ -1375,6 +1434,7 @@ function tailKey(v){
 }
 async function importPrivate(f){
   const d=JSON.parse(await f.text());
+  if(d.kind==="pad737-dg"){ await idb("readwrite",st=>st.put(d,"dg")); DG=d; return "dg"; }
   if(d.kind==="pad737-mel"){ await idb("readwrite",st=>st.put(d,"mel")); return "mel"; }
   if(d.kind==="pad737-doc"&&d.id==="tanchum"){ await idb("readwrite",st=>st.put(d,"tanchum")); BOOK=d; $("#bookBody").innerHTML=""; return "tanchum"; }
   if(d.kind==="pad737-notes-html" && /qrh/i.test(d.folder||"")){ d.notes.forEach(n=>delete n.c); await idb("readwrite",st=>st.put(d,"qrh")); QRH=d; qrhHits=null; qrhCur=0; $("#qrhBody").innerHTML=""; return "qrh"; }
