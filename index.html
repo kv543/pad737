@@ -1228,6 +1228,24 @@ const qrhShort=n=>n.replace(/^\s*section\s*(\d+)\s*[-–:]\s*/i,"$1 · ");
 function qrhClean(html, name){
   const doc=new DOMParser().parseFromString(html,"text/html");
   const KEEP=/^(DIV|P|BR|B|STRONG|I|EM|U|UL|OL|LI|H1|H2|H3|H4|TABLE|THEAD|TBODY|TR|TD|TH|IMG|SPAN|BLOCKQUOTE|HR)$/;
+  // Notes puts a heading style on single words inside a line (<b><h3>word</h3></b> ...): those headings are plain text in the line
+  // Notes' smaller heading styles (h3 and down) are bold text inside a line, not headings
+  // (a piece wrapped in a regular <font> is plain, otherwise the style shows bold)
+  [...doc.body.querySelectorAll("h3,h4,h5,h6")].reverse().forEach(h=>{ const par=h.parentElement;
+    const plainFont=/^(FONT|SPAN)$/.test(par.tagName)&&!/bold/i.test(par.getAttribute("face")||"");
+    if(plainFont||/^(B|STRONG)$/.test(par.tagName)||!h.textContent.trim()){ if(par===doc.body){ const d=doc.createElement("div"); d.append(...h.childNodes); h.replaceWith(d); } else h.replaceWith(...h.childNodes); return; }
+    const w=doc.createElement("b"); w.append(...h.childNodes);
+    if(par===doc.body){ const d=doc.createElement("div"); d.append(w); h.replaceWith(d); } else h.replaceWith(w); });
+  const INL=/^(B|STRONG|I|EM|U|FONT|SPAN|A)$/;
+  // a line made only of heading pieces (some wrapped in bold or underline) is one heading
+  doc.body.querySelectorAll("div,p").forEach(d=>{ const hs=[...d.querySelectorAll("h1,h2,h3,h4,h5,h6")]; if(!hs.length||d.querySelector("div,p,ul,ol,table")) return;
+    const inH=hs.map(h=>h.textContent).join("").replace(/\s/g,""), all=d.textContent.replace(/\s/g,"");
+    if(!all||inH!==all) return;
+    const tag=hs[0].tagName, nh=doc.createElement(tag);
+    hs.forEach(h=>h.replaceWith(...h.childNodes)); nh.append(...d.childNodes); d.replaceWith(nh); });
+  [...doc.body.querySelectorAll("h1,h2,h3,h4,h5,h6")].reverse().forEach(h=>{ const par=h.parentElement;
+    const mixed=[...par.childNodes].some(c=>c!==h&&(c.nodeType===3?c.textContent.trim():!/^H\d$/.test(c.tagName)&&c.textContent.trim()));
+    if(INL.test(par.tagName)||mixed&&par!==doc.body&&!/^(LI|TD|TH)$/.test(par.tagName)||par.querySelectorAll(":scope>h1,:scope>h2,:scope>h3,:scope>h4").length>1&&par.textContent.trim().length>0&&!h.textContent.trim()) h.replaceWith(...h.childNodes); });
   const walk=n=>[...n.children].forEach(c=>{
     walk(c);
     if(!KEEP.test(c.tagName)){ c.replaceWith(...c.childNodes); return; }
@@ -1302,7 +1320,7 @@ function qrhNav(){
     const open=i===qrhCur;
     nav.append(el("button",{class:"qsec"+(open?" on":""),dir:"ltr",onclick:()=>{ if(i===qrhCur){ $("#qrhMain").scrollTo({top:0}); return; } qrhShow(i); }},
       qrhShort(n.name), h>0?el("small",{},String(h)):""));
-    if(open) qrhPrep(n).heads.forEach((t,k)=>nav.append(el("button",{class:"qsub",dir:"ltr",onclick:()=>{ const t2=document.getElementById("qh"+k); if(t2) $("#qrhMain").scrollTo({top:t2.offsetTop-10});
+    if(open) qrhPrep(n).heads.forEach((t,k)=>nav.append(el("button",{class:"qsub",dir:"ltr",onclick:()=>{ const t2=document.getElementById("qh"+k), m=$("#qrhMain"); if(t2) m.scrollTo({top:m.scrollTop+t2.getBoundingClientRect().top-m.getBoundingClientRect().top-12});
       if(window.innerWidth<900) $("#qrhBody").classList.add("notoc"); }}, t)));
   });
   if(!shown) nav.append(el("div",{class:"qnone",dir:"rtl"},"לא נמצא"));
