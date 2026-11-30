@@ -1237,6 +1237,11 @@ function qrhClean(html, name){
     if(c.tagName==="SPAN"&&(bold||und)){ const w=document.createElement(bold?"b":"u"); w.append(...c.childNodes); c.replaceWith(w); }
   });
   walk(doc.body);
+  // Notes writes a bold phrase as one <b> per word: join neighbouring bold (and underline) runs
+  for(let again=1; again;){ again=0;
+    doc.body.querySelectorAll("b,strong,u").forEach(x=>{ if(!x.isConnected) return; let n=x.nextSibling, gap=[];
+      while(n&&n.nodeType===3&&!n.textContent.trim()){ gap.push(n); n=n.nextSibling; }
+      if(n&&n.nodeType===1&&n.tagName===x.tagName){ x.append(...gap, ...n.childNodes); n.remove(); again=1; } }); }
   const first=doc.body.firstElementChild;
   if(first && first.textContent.trim()===name.trim()) first.remove();
   // Notes splits one heading line into several heading elements where its formatting changes (e.g. an underlined word)
@@ -1254,14 +1259,18 @@ function qrhClean(html, name){
     if((allBold||boldText>=t.replace(/\s/g,"").length*.6) && latin>heb){
       const h=document.createElement("h2"); h.className="qh"; h.textContent=t; d.replaceWith(h); }
   });
-  // a title that still came out as two lines with nothing between them is one title
-  doc.body.querySelectorAll("h2.qh").forEach(h=>{ const n=h.nextElementSibling;
-    if(n&&n.classList.contains("qh")){ n.textContent=h.textContent.replace(/\s+$/,"")+" "+n.textContent.replace(/^\s+/,""); h.remove(); } });
+  // a title that came out as two lines with only blank lines between them is one title
+  const qhs=[...doc.body.querySelectorAll("h2.qh")];
+  for(let k=qhs.length-1;k>0;k--){ const a=qhs[k-1], b=qhs[k], r=doc.createRange(); r.setStartAfter(a); r.setEndBefore(b);
+    const frag=r.cloneContents();
+    if(!frag.textContent.trim() && !frag.querySelector("img,hr,table,li")){ a.textContent=a.textContent.replace(/\s+$/,"")+" "+b.textContent.replace(/^\s+/,""); r.deleteContents(); b.remove(); } }
   doc.body.querySelectorAll("h2.qh").forEach(h=>{ h.textContent=h.textContent.replace(/\s+/g," ").trim(); h.id="qh"+heads.length; heads.push(h.textContent); });
   // the bold words a line opens with ("אבחנה", "תמצית הפעולות:") are its label: blue at night
   doc.body.querySelectorAll("div,p").forEach(d=>{ if(d.closest("li,td")||d.querySelector("div,p,ul,ol,table")) return;
     let f=d.firstChild; while(f&&f.nodeType===3&&!f.textContent.trim()) f=f.nextSibling;
-    if(f&&f.nodeType===1&&(/^(B|STRONG)$/.test(f.tagName)||f.tagName==="U"&&f.querySelector("b,strong"))&&f.textContent.trim()) f.classList.add("qk"); });
+    // the label is every bold run before the first plain words
+    for(; f; f=f.nextSibling){ if(f.nodeType===3){ if(f.textContent.trim()) break; continue; }
+      if(/^(B|STRONG)$/.test(f.tagName)||f.tagName==="U"&&f.querySelector("b,strong")||f.querySelector&&f.textContent.trim()&&f.querySelectorAll("b,strong").length&&[...f.querySelectorAll("b,strong")].map(x=>x.textContent).join("")===f.textContent) f.classList.add("qk"); else break; } });
   // blank lines: none at the top, the bottom, or next to a title or separator, never two in a row
   const blank=x=>x&&x.tagName==="DIV"&&!x.textContent.trim()&&!x.querySelector("img,hr,table");
   const edge=x=>!x||blank(x)||/^(HR|H2)$/.test(x.tagName)||!!x.querySelector(":scope>h2.qh,:scope>hr");
