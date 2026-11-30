@@ -202,6 +202,34 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .docsheet.open{visibility:visible;transform:none;transition:transform .2s}
 .docsheet .hd{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
 .docsheet .hd b{flex:1;font-size:18px}
+/* --- QRH notes --- */
+.qlist{flex:none;width:290px;overflow:auto;border-left:1px solid var(--line);padding:8px 6px 24px;font-size:15.5px}
+#qrhBody.notoc .qlist{display:none}
+.qlist button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);padding:9px 10px;border-radius:8px;font:inherit;line-height:1.3;cursor:pointer}
+.qlist button.qsec{font-weight:600}
+.qlist button.qsec.on{background:var(--nextBg);color:var(--next)}
+.qlist button.qsub{font-size:13.5px;font-weight:400;color:var(--muted);padding:6px 10px 6px 24px}
+.qlist button small{float:right;color:var(--next);font-weight:700;font-size:12px;margin-left:6px}
+.qlist .qnone{color:var(--muted);padding:10px;font-size:14px}
+.qmain{flex:1;min-width:0;overflow:auto;padding:14px 26px 50vh}
+.qnote{max-width:900px;font-size:17px;line-height:1.55}
+.qnote h1.qt{font-size:24px;margin:0 0 12px;padding-bottom:8px;border-bottom:2px solid var(--line);text-align:right}
+.qnote h2.qh{font-size:20px;color:var(--text);margin:26px 0 10px;padding:8px 12px;background:var(--panel2);border-right:4px solid var(--accent);border-radius:8px;direction:ltr;text-align:right}
+.qnote hr{border:0;border-top:1px solid var(--line);margin:22px 0}
+.qnote u{text-decoration-color:var(--accent);text-underline-offset:3px}
+.qnote h1,.qnote h2,.qnote h3{margin:18px 0 6px;line-height:1.3}
+.qnote h1{font-size:21px}.qnote h2{font-size:19px}.qnote h3{font-size:17px}
+.qnote div,.qnote p{margin:0;min-height:.6em}
+.qnote ul,.qnote ol{margin:3px 0 8px;padding-inline-start:26px}
+.qnote>div>div>b:only-child{color:var(--accent)}
+.qnote li{margin:2px 0}.qnote li::marker{color:var(--muted)}
+.qnote ul ul{list-style:circle}
+.qnote b{font-weight:700}
+.qnote table{border-collapse:collapse;margin:8px 0;font-size:15.5px}
+.qnote td,.qnote th{border:1px solid var(--line);padding:5px 9px;vertical-align:top}
+.qnote img{max-width:100%;border-radius:8px;margin:6px 0;background:#fff}
+.qnote .qmeta{margin-top:24px;font-size:12px;color:var(--muted)}
+@media (max-width:900px){.qlist{position:absolute;z-index:2;background:var(--panel);height:100%;box-shadow:0 0 30px rgba(0,0,0,.4)}}
 /* --- Upgrade summary (private doc) --- */
 .docsheet .hd .bsearch{display:flex;align-items:center;gap:6px;flex:0 1 460px}
 .bsearch input::-webkit-search-cancel-button{display:none}
@@ -312,6 +340,7 @@ mark.bm.cur{background:#f0b429;color:#000;box-shadow:0 0 0 2px #f0b429}
     <button class="btn" id="winterBtn">❄︎ Winter</button>
     <button class="btn" id="melBtn">MEL</button><input type="file" id="melFile" accept=".json,application/json" hidden>
     <button class="btn" id="bookBtn">📘 Upgrade</button>
+    <button class="btn" id="qrhBtn">QRH</button>
     <button class="btn" id="speechBtn">PA</button>
     <button class="btn" id="menuBtn">☰</button>
   </header>
@@ -322,6 +351,10 @@ mark.bm.cur{background:#f0b429;color:#000;box-shadow:0 0 0 2px #f0b429}
   <div class="bsearch"><button class="btn" id="bookQClear" aria-label="Clear search">✕</button><input id="bookQ" type="search" enterkeyhint="search" placeholder="חיפוש ואז Enter…" dir="rtl" autocomplete="off" autocorrect="off" spellcheck="false"><span id="bookCount"></span>
   <button class="btn" id="bookPrev" aria-label="Previous hit">▲</button><button class="btn" id="bookNext" aria-label="Next hit">▼</button></div>
   <button class="btn" id="bookClose">Close</button></div><div class="bookbody" id="bookBody"></div></div>
+<div class="docsheet" id="qrhSheet"><div class="hd"><button class="btn" id="qrhList" aria-label="List">☰</button><b>QRH</b>
+  <div class="bsearch"><button class="btn" id="qrhQClear" aria-label="Clear search">✕</button><input id="qrhQ" type="search" enterkeyhint="search" placeholder="חיפוש ואז Enter…" dir="rtl" autocomplete="off" autocorrect="off" spellcheck="false"><span id="qrhCount"></span>
+  <button class="btn" id="qrhPrev" aria-label="Previous hit">▲</button><button class="btn" id="qrhNext" aria-label="Next hit">▼</button></div>
+  <button class="btn" id="qrhClose">Close</button></div><div class="bookbody" id="qrhBody"></div></div>
 <div class="sheet-bg" id="sheetBg"></div>
 <div class="sheet" id="sheet">
   <div class="hd"><b id="sheetTitle"></b><span id="sheetActions"></span><button class="btn" id="sheetClose">Close</button></div>
@@ -912,8 +945,8 @@ $("#winterBtn").onclick=()=>{ S.winter=!S.winter; save(); render(); };
    it is kept in IndexedDB on the iPad and rendered by departure phase. */
 $("#melBtn").onclick=()=>openMEL();
 $("#melFile").addEventListener("change",async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return;
-  try{ const k=await importPrivate(f); if(k==="mel") openMEL(); else if(k==="tanchum") openBook(); else if(k==="airports"){ if(aptPending&&aptFind(aptPending.v)) openAirport(aptPending.v,aptPending.role); else toast("קובץ השדות נטען ("+Object.keys(APTS).length+" שדות)."); if(aptImported&&aptImported.skipped.length) toast("לא זוהה קוד שדה בכותרת של: "+aptImported.skipped.join(", ")); aptImported=null; } else openFleet(fleetTail); }
-  catch(err){ toast("הקובץ שנבחר אינו קובץ של האפליקציה (mel-737.json, fleet-737.json, tanchum-737.json או קובץ השדות)."); } });
+  try{ const k=await importPrivate(f); if(k==="mel") openMEL(); else if(k==="tanchum") openBook(); else if(k==="qrh") openQRH(); else if(k==="airports"){ if(aptPending&&aptFind(aptPending.v)) openAirport(aptPending.v,aptPending.role); else toast("קובץ השדות נטען ("+Object.keys(APTS).length+" שדות)."); if(aptImported&&aptImported.skipped.length) toast("לא זוהה קוד שדה בכותרת של: "+aptImported.skipped.join(", ")); aptImported=null; } else openFleet(fleetTail); }
+  catch(err){ toast("הקובץ שנבחר אינו קובץ של האפליקציה (mel-737.json, fleet-737.json, tanchum-737.json, קובץ השדות או קובץ ה-QRH)."); } });
 /* ---------- Airport notes (Yuval's own notes; kept only on the iPad, keyed by ICAO, found by IATA or ICAO) ---------- */
 let APTS={};
 const aptAll = async()=>{ try{ return (await idb("readonly",st=>st.get("airports")))||{}; }catch(e){ return {}; } };
@@ -1182,6 +1215,114 @@ $("#bookQClear").onclick=()=>{ $("#bookQ").value=""; bookLastQ=""; bookSearch();
 $("#bookNext").onclick=()=>bookGo(bookCur+1);
 $("#bookPrev").onclick=()=>bookGo(bookCur-1);
 
+/* ---------- QRH: Yuval's own notes (a Notes folder "QRH", one note per QRH section, several checklists in each), kept only on the iPad ---------- */
+let QRH=null, qrhCur=0, qrhHits=null, qrhQ="", qrhHit=0, qrhOpen={};
+const qrhNum=n=>{ const m=n.name.match(/section\s*(\d+)/i); return m?+m[1]:999; };
+// the index note ("QRH Sections") only links to the others, so the side list replaces it
+const qrhSorted=d=>d.notes.filter(n=>!/^\s*qrh\s+sections?\s*$/i.test(n.name)).sort((a,b)=>qrhNum(a)-qrhNum(b)||a.name.localeCompare(b.name,undefined,{numeric:true}));
+const qrhShort=n=>n.replace(/^\s*section\s*(\d+)\s*[-–:]\s*/i,"$1 · ");
+// Apple Notes HTML -> a clean copy: structure, bold, underline, lists, tables and images stay; colours, fonts and sizes go.
+// A line in bold (or a Notes heading) that is mostly English and does not end in ":" is a checklist title.
+function qrhClean(html, name){
+  const doc=new DOMParser().parseFromString(html,"text/html");
+  const KEEP=/^(DIV|P|BR|B|STRONG|I|EM|U|UL|OL|LI|H1|H2|H3|H4|TABLE|THEAD|TBODY|TR|TD|TH|IMG|SPAN|BLOCKQUOTE|HR)$/;
+  const walk=n=>[...n.children].forEach(c=>{
+    walk(c);
+    if(!KEEP.test(c.tagName)){ c.replaceWith(...c.childNodes); return; }
+    const st=c.getAttribute("style")||"", bold=/font-weight:\s*(bold|[6-9]00)/i.test(st), und=/text-decoration[^;]*underline/i.test(st);
+    const src=c.tagName==="IMG"?c.getAttribute("src"):null;
+    [...c.attributes].forEach(x=>c.removeAttribute(x.name));
+    if(c.tagName==="IMG"){ if(src&&/^data:image\//.test(src)) c.setAttribute("src",src); else c.remove(); return; }
+    if(c.tagName==="SPAN"&&(bold||und)){ const w=document.createElement(bold?"b":"u"); w.append(...c.childNodes); c.replaceWith(w); }
+  });
+  walk(doc.body);
+  const first=doc.body.firstElementChild;
+  if(first && first.textContent.trim()===name.trim()) first.remove();
+  const heads=[];
+  doc.body.querySelectorAll("div,p,h1,h2,h3,h4").forEach(d=>{
+    if(d.closest("li,td")||d.querySelector("div,p,ul,ol,table")) return;
+    const t=d.textContent.trim();
+    if(/^[-–—_]{1,5}$/.test(t)){ d.replaceWith(document.createElement("hr")); return; }
+    if(!t||t.length>110||/:$/.test(t)) return;
+    const latin=(t.match(/[A-Za-z]/g)||[]).length, heb=(t.match(/[֐-׿]/g)||[]).length;
+    const allBold=/^H\d$/.test(d.tagName);
+    const boldText=[...d.querySelectorAll("b,strong")].map(x=>x.textContent).join("").replace(/\s/g,"").length;
+    if((allBold||boldText>=t.replace(/\s/g,"").length*.6) && latin>heb){
+      const h=document.createElement("h2"); h.className="qh"; h.textContent=t; h.id="qh"+heads.length; heads.push(t); d.replaceWith(h); }
+  });
+  // blank lines: none at the top, the bottom, or next to a title or separator, never two in a row
+  const blank=x=>x&&x.tagName==="DIV"&&!x.textContent.trim()&&!x.querySelector("img,hr,table");
+  const edge=x=>!x||blank(x)||/^(HR|H2)$/.test(x.tagName);
+  [...doc.body.children].forEach(x=>{ if(blank(x)&&(edge(x.previousElementSibling)||edge(x.nextElementSibling))) x.remove(); });
+  return {html:doc.body.innerHTML, heads};
+}
+const qrhPrep=n=>n.c||(n.c=qrhClean(n.html,n.name));
+async function openQRH(){
+  if(!QRH){ try{ QRH=await idb("readonly",st=>st.get("qrh")); }catch(e){} }
+  $("#qrhSheet").classList.add("open");
+  const body=$("#qrhBody");
+  if(!QRH){ body.innerHTML="";
+    body.append(el("div",{class:"docempty",dir:"rtl"}, el("p",{},"פתקי ה-QRH עוד לא נטענו לאפליקציה."),
+      el("p",{class:"hint"},"במק: מריצים את export-notes.js ב-Script Editor וכותבים QRH בשם התיקייה. נוצר הקובץ qrh-notes.json ב-iCloud Drive. כאן לוחצים על טען קובץ ובוחרים אותו. הקובץ נשמר רק באייפד הזה."),
+      el("button",{class:"btn primary",onclick:()=>$("#melFile").click()},"טען קובץ")));
+    return; }
+  if(!body.querySelector(".qmain")) buildQRH();
+}
+function buildQRH(){
+  const body=$("#qrhBody"); body.innerHTML="";
+  body.append(el("div",{class:"qmain",id:"qrhMain",dir:"rtl"}), el("nav",{class:"qlist",id:"qrhNav"}));
+  qrhCur=Math.min(qrhCur, qrhSorted(QRH).length-1); qrhShow(Math.max(0,qrhCur));
+}
+function qrhNav(){
+  const nav=$("#qrhNav"), list=qrhSorted(QRH), top=nav.scrollTop; nav.innerHTML="";
+  let shown=0;
+  list.forEach((n,i)=>{ const h=qrhHits?qrhHits[i]:-1; if(qrhHits&&!h) return; shown++;
+    const open=i===qrhCur;
+    nav.append(el("button",{class:"qsec"+(open?" on":""),dir:"ltr",onclick:()=>{ if(i===qrhCur){ $("#qrhMain").scrollTo({top:0}); return; } qrhShow(i); }},
+      qrhShort(n.name), h>0?el("small",{},String(h)):""));
+    if(open) qrhPrep(n).heads.forEach((t,k)=>nav.append(el("button",{class:"qsub",dir:"ltr",onclick:()=>{ const t2=document.getElementById("qh"+k); if(t2) $("#qrhMain").scrollTo({top:t2.offsetTop-10});
+      if(window.innerWidth<900) $("#qrhBody").classList.add("notoc"); }}, t)));
+  });
+  if(!shown) nav.append(el("div",{class:"qnone",dir:"rtl"},"לא נמצא"));
+  nav.append(el("p",{class:"hint",style:"margin:18px 10px 0",dir:"rtl"}, list.length+" פרקים · ", el("button",{class:"linkbtn",onclick:()=>$("#melFile").click()},"עדכון קובץ")));
+  nav.scrollTop=top;
+}
+function qrhShow(i, hit){
+  const list=qrhSorted(QRH), n=list[i]; if(!n) return; qrhCur=i;
+  const main=$("#qrhMain"), c=qrhPrep(n), note=el("article",{class:"qnote"}, el("h1",{class:"qt",dir:"ltr"}, n.name));
+  const d=el("div"); d.innerHTML=c.html; note.append(d);
+  if(n.modified) note.append(el("p",{class:"qmeta"},"עודכן "+new Date(n.modified).toLocaleDateString("he-IL")));
+  main.innerHTML=""; main.append(note); main.scrollTop=0; qrhNav();
+  if(qrhQ){ const hits=bookMarkBlock(note,qrhQ); if(hits.length){ qrhHit=Math.min(hit||0,hits.length-1); const h=hits[qrhHit]; h.marks.forEach(m=>m.classList.add("cur"));
+    const go=()=>{ const r=h.marks[0].getBoundingClientRect(), mr=main.getBoundingClientRect(); main.scrollTo({top:main.scrollTop+r.top-mr.top-mr.height/3}); }; go(); requestAnimationFrame(go);
+    const before=qrhHits.slice(0,i).reduce((s,x)=>s+x,0), total=qrhHits.reduce((s,x)=>s+x,0); $("#qrhCount").textContent=(before+qrhHit+1)+"/"+total; } }
+}
+const qrhCountIn=(n,q)=>{ const d=document.createElement("div"); d.innerHTML=qrhPrep(n).html; const t=bnorm(n.name+" \n"+d.textContent); let k=0; for(let p=t.indexOf(q); p>=0; p=t.indexOf(q,p+q.length)) k++; return k; };
+function qrhSearch(){
+  if(!QRH) return;
+  qrhQ=bnorm($("#qrhQ").value.trim());
+  if(!qrhQ){ qrhHits=null; $("#qrhCount").textContent=""; qrhShow(qrhCur); return; }
+  const list=qrhSorted(QRH); qrhHits=list.map(n=>qrhCountIn(n,qrhQ));
+  if(!qrhHits.some(Boolean)){ $("#qrhCount").textContent="0"; qrhNav(); return; }
+  $("#qrhBody").classList.remove("notoc");
+  qrhShow(qrhHits[qrhCur]?qrhCur:qrhHits.findIndex(Boolean), 0);
+}
+// Enter on new words searches; Enter again (or ▼ / ▲) walks through every hit, note after note
+function qrhStep(dir){
+  if(!qrhHits||!qrhHits.some(Boolean)) return;
+  let i=qrhCur, h=qrhHit+dir;
+  while(h<0||h>=qrhHits[i]){ if(h<0){ i=(i-1+qrhHits.length)%qrhHits.length; h=qrhHits[i]-1; } else { i=(i+1)%qrhHits.length; h=0; } if(qrhHits[i]&&h>=0&&h<qrhHits[i]) break; }
+  qrhShow(i,h);
+}
+$("#qrhBtn").onclick=()=>openQRH();
+$("#qrhClose").onclick=()=>$("#qrhSheet").classList.remove("open");
+$("#qrhList").onclick=()=>$("#qrhBody").classList.toggle("notoc");
+$("#qrhQ").addEventListener("keydown",e=>{ if(e.key!=="Enter") return; e.preventDefault();
+  const q=bnorm($("#qrhQ").value.trim()); if(q&&q===qrhQ&&qrhHits) qrhStep(e.shiftKey?-1:1); else qrhSearch(); $("#qrhQ").blur(); });
+$("#qrhQ").addEventListener("search",()=>{ if(!$("#qrhQ").value) qrhSearch(); });
+$("#qrhNext").onclick=()=>qrhStep(1); $("#qrhPrev").onclick=()=>qrhStep(-1);
+$("#qrhQClear").onclick=()=>{ $("#qrhQ").value=""; qrhSearch(); };
+
 /* ---------- Aircraft configuration differences (private import, like the MEL) ---------- */
 let FLEET=null;
 (async()=>{ try{ FLEET=await idb("readonly",st=>st.get("fleet")); }catch(e){} if(FLEET) render(); })();
@@ -1196,6 +1337,7 @@ async function importPrivate(f){
   const d=JSON.parse(await f.text());
   if(d.kind==="pad737-mel"){ await idb("readwrite",st=>st.put(d,"mel")); return "mel"; }
   if(d.kind==="pad737-doc"&&d.id==="tanchum"){ await idb("readwrite",st=>st.put(d,"tanchum")); BOOK=d; $("#bookBody").innerHTML=""; return "tanchum"; }
+  if(d.kind==="pad737-notes-html" && /qrh/i.test(d.folder||"")){ d.notes.forEach(n=>delete n.c); await idb("readwrite",st=>st.put(d,"qrh")); QRH=d; qrhHits=null; qrhCur=0; $("#qrhBody").innerHTML=""; return "qrh"; }
   if(d.kind==="pad737-notes-html"){ const r=await importNotes(d); aptImported=r; return "airports"; }
   if(d.kind==="pad737-airports"){ const cur=await aptAll(); Object.assign(cur,d.airports); await aptSave(cur); render(); return "airports"; }
     if(d.kind==="pad737-fleet"){ await idb("readwrite",st=>st.put(d,"fleet")); FLEET=d; render(); return "fleet"; }
