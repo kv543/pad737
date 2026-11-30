@@ -218,6 +218,7 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .dgtab .yes{font-weight:800;color:var(--next)}
 .dgtab .no{color:var(--muted)}
 .dgtab tr.miss td{color:var(--danger)}
+.dgtab .dgempty{caption-side:top;text-align:left;direction:rtl;font-size:15px;color:var(--muted);padding:6px 4px}
 @media (max-width:820px){.dgin{grid-template-columns:repeat(5,minmax(0,1fr))}.dgin .linkbtn{grid-column:1/-1}}
 /* --- QRH notes --- */
 .qlist{flex:none;width:290px;overflow:auto;border-left:1px solid var(--line);padding:8px 6px 24px;font-size:15.5px}
@@ -1253,7 +1254,7 @@ async function openDG(){
   const ins=[], tab=el("table",{class:"dgtab"});
   const draw=()=>{ tab.innerHTML="";
     const codes=L.dg.filter(c=>c.length===3);
-    if(!codes.length){ tab.append(el("tr",{},el("td",{class:"hint",style:"background:none;border:none"},"מקלידים קוד בן 3 אותיות, למשל DIP או RLI."))); return; }
+    if(!codes.length){ tab.append(el("caption",{class:"dgempty"},"יש להקליד קודים בני 3 אותיות")); return; }
     tab.append(el("tr",{}, el("th",{},"Code"), ...DG.cols.map(c=>el("th",{},c))));
     codes.forEach(c=>{ const r=DG.codes[c];
       if(!r){ tab.append(el("tr",{class:"miss"}, el("td",{},c), el("td",{colspan:DG.cols.length},"Not in the IMP code list"))); return; }
