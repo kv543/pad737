@@ -221,7 +221,8 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .qnote h1{font-size:21px}.qnote h2{font-size:19px}.qnote h3{font-size:17px}
 .qnote div,.qnote p{margin:0;min-height:.6em}
 .qnote ul,.qnote ol{margin:3px 0 8px;padding-inline-start:26px}
-.qnote>div>div>b:only-child{color:var(--accent)}
+.qnote .qk{color:var(--accent)}
+:root[data-theme="light"] .qnote .qk{color:inherit}
 .qnote li{margin:2px 0}.qnote li::marker{color:var(--muted)}
 .qnote ul ul{list-style:circle}
 .qnote b{font-weight:700}
@@ -1238,6 +1239,9 @@ function qrhClean(html, name){
   walk(doc.body);
   const first=doc.body.firstElementChild;
   if(first && first.textContent.trim()===name.trim()) first.remove();
+  // Notes splits one heading line into several heading elements where its formatting changes (e.g. an underlined word)
+  doc.body.querySelectorAll("h1,h2,h3,h4").forEach(h=>{ const p=h.previousElementSibling;
+    if(p&&p.tagName===h.tagName&&h.isConnected){ if(!/\s$/.test(p.textContent)&&!/^\s/.test(h.textContent)) p.append(" "); p.append(...h.childNodes); h.remove(); } });
   const heads=[];
   doc.body.querySelectorAll("div,p,h1,h2,h3,h4").forEach(d=>{
     if(d.closest("li,td")||d.querySelector("div,p,ul,ol,table")) return;
@@ -1248,11 +1252,19 @@ function qrhClean(html, name){
     const allBold=/^H\d$/.test(d.tagName);
     const boldText=[...d.querySelectorAll("b,strong")].map(x=>x.textContent).join("").replace(/\s/g,"").length;
     if((allBold||boldText>=t.replace(/\s/g,"").length*.6) && latin>heb){
-      const h=document.createElement("h2"); h.className="qh"; h.textContent=t; h.id="qh"+heads.length; heads.push(t); d.replaceWith(h); }
+      const h=document.createElement("h2"); h.className="qh"; h.textContent=t; d.replaceWith(h); }
   });
+  // a title that still came out as two lines with nothing between them is one title
+  doc.body.querySelectorAll("h2.qh").forEach(h=>{ const n=h.nextElementSibling;
+    if(n&&n.classList.contains("qh")){ n.textContent=h.textContent.replace(/\s+$/,"")+" "+n.textContent.replace(/^\s+/,""); h.remove(); } });
+  doc.body.querySelectorAll("h2.qh").forEach(h=>{ h.textContent=h.textContent.replace(/\s+/g," ").trim(); h.id="qh"+heads.length; heads.push(h.textContent); });
+  // the bold words a line opens with ("אבחנה", "תמצית הפעולות:") are its label: blue at night
+  doc.body.querySelectorAll("div,p").forEach(d=>{ if(d.closest("li,td")||d.querySelector("div,p,ul,ol,table")) return;
+    let f=d.firstChild; while(f&&f.nodeType===3&&!f.textContent.trim()) f=f.nextSibling;
+    if(f&&f.nodeType===1&&(/^(B|STRONG)$/.test(f.tagName)||f.tagName==="U"&&f.querySelector("b,strong"))&&f.textContent.trim()) f.classList.add("qk"); });
   // blank lines: none at the top, the bottom, or next to a title or separator, never two in a row
   const blank=x=>x&&x.tagName==="DIV"&&!x.textContent.trim()&&!x.querySelector("img,hr,table");
-  const edge=x=>!x||blank(x)||/^(HR|H2)$/.test(x.tagName);
+  const edge=x=>!x||blank(x)||/^(HR|H2)$/.test(x.tagName)||!!x.querySelector(":scope>h2.qh,:scope>hr");
   [...doc.body.children].forEach(x=>{ if(blank(x)&&(edge(x.previousElementSibling)||edge(x.nextElementSibling))) x.remove(); });
   return {html:doc.body.innerHTML, heads};
 }
