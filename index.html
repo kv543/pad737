@@ -1220,7 +1220,8 @@ $("#bookPrev").onclick=()=>bookGo(bookCur-1);
 let QRH=null, qrhCur=0, qrhHits=null, qrhQ="", qrhHit=0, qrhOpen={};
 const qrhNum=n=>{ const m=n.name.match(/section\s*(\d+)/i); return m?+m[1]:999; };
 // the index note ("QRH Sections") only links to the others, so the side list replaces it
-const qrhSorted=d=>d.notes.filter(n=>!/^\s*qrh\s+sections?\s*$/i.test(n.name)).sort((a,b)=>qrhNum(a)-qrhNum(b)||a.name.localeCompare(b.name,undefined,{numeric:true}));
+const QRH_SKIP=/^\s*(qrh\s+sections?|תרגול אבחנות)\s*$/i;
+const qrhSorted=d=>d.notes.filter(n=>!QRH_SKIP.test(n.name)).sort((a,b)=>qrhNum(a)-qrhNum(b)||a.name.localeCompare(b.name,undefined,{numeric:true}));
 const qrhShort=n=>n.replace(/^\s*section\s*(\d+)\s*[-–:]\s*/i,"$1 · ");
 // Apple Notes HTML -> a clean copy: structure, bold, underline, lists, tables and images stay; colours, fonts and sizes go.
 // A line in bold (or a Notes heading) that is mostly English and does not end in ":" is a checklist title.
