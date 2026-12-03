@@ -298,7 +298,8 @@ mark.bm.cur{background:#f0b429;color:#000;box-shadow:0 0 0 2px #f0b429}
 
 .docbody{flex:1;min-height:0;position:relative;padding-bottom:env(safe-area-inset-bottom)}
 .docempty{max-width:520px;margin:12vh auto;text-align:center;font-size:18px;padding:0 16px}
-.docbody iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.docbody iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg);color-scheme:dark}
+:root[data-theme="light"] .docbody iframe{color-scheme:light}
 .panav{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .navrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .navlbl{font-size:12px;font-weight:700;color:var(--muted);min-width:44px}
@@ -428,7 +429,9 @@ const newLeg = () => ({f:{}, flow:{}, cold:{}, aft:{}, notes:{mel:"",load:"",clr
 const newDay = () => ({id:Date.now(), started:new Date().toISOString(), legs:[newLeg()], cur:0});
 let S;
 try{ S = JSON.parse(localStorage.getItem(KEY)); }catch(e){}
-if(!S || !S.day) S = {day:newDay(), archive:[], winter:false, theme:"dark", speechLang:"he", tool:"pen"};
+if(!S || !S.day) S = {day:newDay(), archive:[], winter:false, theme:"light", speechLang:"he", tool:"pen"};
+// v2: the app now opens in Day mode. Existing installs switch to Day once; after that the Day/Night choice is kept.
+if(!S.themeV2){ S.theme="light"; S.themeV2=1; }
 let viewing = null; // archived day being viewed (read-only)
 let saveT;
 function save(now){
@@ -450,6 +453,8 @@ function toast(m){ confirmBox(m,[["OK",()=>{}]]); }
 /* ---------- Render ---------- */
 function render(){
   document.documentElement.dataset.theme = S.theme;
+  const tc=document.querySelector('meta[name="theme-color"]'); if(tc) tc.content = S.theme==="light" ? "#f3f4f6" : "#0d1117";
+  docTheme();
   $("#winterBtn").classList.toggle("on", S.winter);
   renderTabs(); renderMain();
 }
@@ -903,12 +908,19 @@ async function openDoc(id, heading){
     if(!docUrl) docUrl = URL.createObjectURL(new Blob([rec.html],{type:"text/html"}));
     docFrame=el("iframe",{src:docUrl+(id?"#"+id:""),title:"Winter operations"});
     $("#docBody").innerHTML=""; $("#docBody").append(docFrame);
+    docFrame.addEventListener("load",docTheme);
     docFrame.addEventListener("load",()=>docSeek(heading),{once:true});
     return;
   }
   const w=docFrame.contentWindow;
   try{ if(id){ if(w.location.hash!=="#"+id) w.location.hash=id; } else w.location.hash=""; }catch(e){}
   docSeek(heading);
+}
+/* The winter file has its own Day/Night styles (data-theme on its <html>, else the device setting).
+   Inside an iframe Safari reports the device setting as light, so the file always came up white.
+   Tell it the pad's mode directly; this works for any future version of the file too. */
+function docTheme(){
+  try{ const d=docFrame && docFrame.contentDocument; if(d && d.documentElement) d.documentElement.dataset.theme = S.theme==="light" ? "light" : "dark"; }catch(e){}
 }
 function docSeek(heading){
   const t=++docTry; if(!heading) return;
