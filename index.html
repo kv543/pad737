@@ -987,12 +987,15 @@ const aptSave = async(all)=>{ APTS=all; await idb("readwrite",st=>st.put(all,"ai
 const aptCode = v => { const c=(v||"").toUpperCase().replace(/[^A-Z]/g,""); return /^[A-Z]{3,4}$/.test(c)?c:null; };
 const aptFind = v => { const c=aptCode(v); if(!c) return null; const alt=IATA_ICAO[c]||ICAO_IATA[c]||"#";
   return Object.values(APTS).find(a=>a.icao===c||a.iata===c||a.icao===alt||a.iata===alt)||null; };
+const APT_HEAD=/^(short\s+)?(departure|arrival)(\s+brief(ing)?)?\s*:?$|^general\s*:?$/i;
 /* Text format, as Yuval writes it: a line that is not a bullet is a section heading; "* " bullets, indented bullets nest. */
 function aptParse(text){
   const secs=[]; let cur=null;
   text.replace(/\r/g,"").split("\n").forEach(line=>{
     if(!line.trim()) return;
     const m=line.match(/^(\s*)[*\-•◦▪]\s+(.*)$/);
+    // a known section name is a heading even when the note made it a bullet or left it unbolded
+    if(m && APT_HEAD.test(m[2].replace(/\*\*/g,"").trim())){ cur={title:m[2].replace(/\*\*/g,"").trim().replace(/:$/,"").trim(), items:[]}; secs.push(cur); return; }
     if(!m){ cur={title:line.trim().replace(/\*\*/g,"").trim().replace(/:$/,""), items:[]}; secs.push(cur); return; }
     if(!cur){ cur={title:"Notes",items:[]}; secs.push(cur); }
     const lvl=m[1].replace(/\t/g,"   ").length>=2?1:0;
@@ -1026,7 +1029,7 @@ function notesToText(html){
     if(/^(UL|OL)$/.test(n.tagName)) return list(n,0);
     if([...n.children].some(c=>/^(UL|OL|DIV|P|H\d)$/.test(c.tagName))) return [...n.childNodes].forEach(c=>{ if(c.nodeType===1) block(c); else if(c.textContent.trim()) out.push("* "+c.textContent.trim()); });
     inline(n).split("\n").map(x=>x.trim()).filter(Boolean).forEach(t=>{
-      const head=/^H\d$/.test(n.tagName)||/^\*\*[^*]+\*\*:?$/.test(t);
+      const head=/^H\d$/.test(n.tagName)||/^\*\*[^*]+\*\*:?$/.test(t)||APT_HEAD.test(t.replace(/\*\*/g,"").trim());
       if(head){ out.push(""); out.push(t.replace(/\*\*/g,"").trim()); out.push(""); } else out.push("* "+t); });
   };
   [...doc.body.children].forEach(block);
