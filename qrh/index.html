@@ -60,8 +60,8 @@ main{flex:1;min-height:0;overflow:hidden;padding:0 12px 12px}
 .add{padding-left:26px;color:var(--accent);font-size:14px;justify-content:flex-end;direction:rtl}
 .empty{color:var(--muted);padding:12px;text-align:center}
 .nhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
-.crumb{flex:1;color:var(--muted);font-size:14px;text-align:left}
-.note h1{font-size:30px;line-height:1.15;margin:6px 0 4px;text-align:left}
+.crumb{flex:1;color:var(--muted);font-size:14px;text-align:right}
+.note h1{font-size:30px;line-height:1.15;margin:6px 0 4px;text-align:right}
 .meta{color:var(--muted);font-size:13px;margin-bottom:14px}
 .nbody{font-size:17px;line-height:1.6}
 .nbody h3{font-size:18px;margin:14px 0 4px;color:var(--accent)}
@@ -73,7 +73,7 @@ mark{background:var(--mark);color:inherit;border-radius:3px}
 mark.cur{outline:2px solid var(--star)}
 .tools{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:-16px;background:var(--panel);padding:8px 0;z-index:2;border-bottom:1px solid var(--line);margin-bottom:12px}
 .tools .btn{min-width:44px;padding:8px 10px}
-.titlein{width:100%;font-size:26px;font-weight:700;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:6px 10px;margin:4px 0 8px}
+.titlein{width:100%;text-align:right;font-size:26px;font-weight:700;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:6px 10px;margin:4px 0 8px}
 label.chk{display:inline-flex;align-items:center;gap:6px;min-height:44px;cursor:pointer}
 label.chk input{width:22px;height:22px}
 .back{display:none}
@@ -193,9 +193,16 @@ function cleanHTML(html){
     [...c.attributes].forEach(a=>c.removeAttribute(a.name));
     if(c.tagName==="IMG"){if(src&&/^data:image\//.test(src))c.setAttribute("src",src);else c.remove();}});
   walk(root);
+  // Notes puts a heading style on single words inside a line (one <h3> per word, spaces in <h3> </h3>):
+  // only an <h3> that is a whole line on its own is a heading, the rest is plain text of the line
+  [...root.querySelectorAll("h3,h4,h5,h6")].reverse().forEach(h=>{
+    let line=h.parentElement;while(line!==root&&!/^(DIV|P|LI|TD|TH)$/.test(line.tagName))line=line.parentElement;
+    const t=flat(h.textContent);
+    if(!(line!==root&&t&&flat(line.textContent)===t&&line.querySelectorAll("h3,h4,h5,h6").length===1))h.replaceWith(...h.childNodes);
+  });
   let h=root.innerHTML;
   for(let k=0;k<3;k++){
-    h=h.replace(/<b>(\s*)<\/b>/g,"$1").replace(/<\/b>(\s*)<b>/g,"$1").replace(/<b>\s*(<br>)?\s*<\/b>/g,"")
+    h=h.replace(/<b>(\s*)<\/b>/g,"$1").replace(/<\/b>(\s*)<b>/g,"$1").replace(/<b>\s*<br>\s*<\/b>/g,"")
      .replace(/<div>\s*<b>\s*<h3>\s*(<br>)?\s*<\/h3>\s*<\/b>\s*<\/div>/g,"").replace(/<h([23])>\s*(<br>)?\s*<\/h\1>/g,"")
      .replace(/<b>\s*<h3>([\s\S]*?)<\/h3>\s*<\/b>/g,"<h3>$1</h3>");
   }
@@ -239,7 +246,7 @@ function parseExport(d){
       items.push({id:sid+"-"+String(++k).padStart(2,"0"),sec:sid,title:t,star,html:cleanHTML(serial(body))});
     });
   }
-  return {v:1,src:{kind:d.kind,folder:d.folder||"QRH",exported:d.exported||null},imported:new Date().toISOString(),
+  return {v:2,src:{kind:d.kind,folder:d.folder||"QRH",exported:d.exported||null},imported:new Date().toISOString(),
     modified:null,lastExport:null,sections,items,extra,stats:{}};
 }
 
@@ -275,18 +282,36 @@ function lines(html){
 }
 const DIAG=/^(זיהוי|משמעות|אבחנה|אבחנות|תנאים|אינדיקציות|אינדיקציה)/;
 const LABEL=/^(זיהוי|משמעות הנוריות|משמעות הנורית|משמעות|אבחנה|אבחנות|תנאים|אינדיקציות|אינדיקציה)\s*[-–:]?\s*/;
-const STOP=/(^המטרה|^המשמעות|^מטרה|תמצית|תפעול|פעולות|טיפים|עקרונות|^הטסה|^דיווח|^סיכום|^QRH|^FOR-DEC|^נתונים)/;
+const flat=t=>t.replace(/[‎‏‪-‮ ]/g," ").replace(/\s+/g," ").trim();
+// lines of a list: each item's own text (a nested list gives its own lines)
+const liLines=ul=>[...ul.querySelectorAll("li")].map(li=>{const c=li.cloneNode(true);c.querySelectorAll("ul,ol").forEach(x=>x.remove());return flat(c.textContent);}).filter(Boolean);
+// The diagnosis is the block under the "זיהוי / אבחנה / משמעות הנורית" label: the text after the label,
+// or the one line right below a bare label, plus the bulleted list that follows. Anything after that
+// (an action line, תמצית הפעולות...) is not diagnosis.
 function diagOf(i){
   const key=i.id+"\n"+i.html; if(DIAG_CACHE.has(i.id)&&DIAG_CACHE.get(i.id).k===key) return DIAG_CACHE.get(i.id).d;
-  const L=lines(i.html); let out=[],on=false;
-  for(const l of L){
-    if(!on&&DIAG.test(l)){on=true;const r=l.replace(LABEL,"").trim();if(r&&r!==l)out.push(r);continue;}
-    if(on){if(STOP.test(l.slice(0,20)))break;out.push(l);}
+  const box=document.createElement("div");box.innerHTML=i.html;
+  const blocks=[...box.children], out=[];
+  let k=blocks.findIndex(b=>!/^(UL|OL)$/.test(b.tagName)&&DIAG.test(flat(b.textContent)));
+  if(k>=0){
+    let listed=false, intro=false;
+    const take=t=>{const r=flat(t).replace(LABEL,"").split(/\s*(?:המטרה|המשמעות)\s*[-–:]/)[0].trim();
+      if(!r)return;if(/:$/.test(r)){intro=true;return;}out.push(r);};
+    take(blocks[k].textContent);
+    for(k++;k<blocks.length;k++){
+      const b=blocks[k], t=flat(b.textContent);
+      if(/^(UL|OL)$/.test(b.tagName)){ if(listed)break; out.push(...liLines(b)); listed=true; continue; }
+      if(!t){ if(out.length||listed)break; continue; }           // blank line ends the block
+      if(listed)break;                                             // text after the list is not diagnosis
+      if(DIAG.test(t)){take(t);continue;}                          // a second label ("אינדיקציות - ...")
+      if(!out.length&&!intro){take(t);continue;}                   // bare label: its text is on the next line
+      break;
+    }
   }
-  if(!out.length) for(const l of L){if(STOP.test(l.slice(0,20))||l.startsWith("*")||l.includes("בהפנייה"))break;out.push(l);}
-  const d=out.map(o=>o.split(/\s*(?:המטרה|המשמעות)\s*[-–:]/)[0].replace(LABEL,"").trim()).filter(o=>o.length>3&&!/:$/.test(o)).slice(0,8);
+  const d=out.map(o=>o.replace(/^(ההתראה|ההודעה|הנורית)\s*[-–:]\s*/,"")).filter(o=>o.length>3&&!/:$/.test(o)).slice(0,8);
   DIAG_CACHE.set(i.id,{k:key,d});return d;
 }
+window.qrhDiag=diagOf; // used by the test script only
 const textOf=i=>{const k=i.title+"\n"+i.html;const c=TXT.get(i.id);if(c&&c.k===k)return c.t;const t=norm(i.title+"\n"+lines(i.html).join("\n"));TXT.set(i.id,{k,t});return t;};
 const countIn=(t,q)=>{let n=0;for(let p=t.indexOf(q);p>=0;p=t.indexOf(q,p+q.length))n++;return n;};
 
@@ -479,7 +504,7 @@ function renderDrill(){
     if(DS.mode==="choice"||DR.done){
       const opts=DR.done&&DS.mode==="search"?[...new Set([DR.pick,c.id])]:DR.opts;
       h+=`<div class="ans">${opts.map(id=>{const i=byId(id);if(!i)return"";const cls=DR.done?(id===c.id?"right":id===DR.pick?"wrong":""):"";
-        return`<button data-a="${id}" class="${cls}"${DR.done?" disabled":""}>${i.star?"★ ":""}${esc(i.title)}</button>`;}).join("")}</div>`;
+        return`<button data-a="${id}" class="${cls}"${DR.done?" disabled":""}>${esc(i.title)}</button>`;}).join("")}</div>`;
     }else h+=`<input class="srch" id="dQ" placeholder="Type checklist name…" autocomplete="off" autocorrect="off" spellcheck="false"><div class="ans" id="dRes"></div>`;
     if(DR.done){const ok=DR.pick===c.id;
       h+=`<div class="fb ${ok?"ok":"no"}">${ok?"✓ נכון":"✗ התשובה הנכונה:"} <span class="t">${esc(c.title)}</span> <span style="font-weight:400">(<span dir="ltr">${esc(short(secOf(c.sec)))}</span>)</span></div>
@@ -494,7 +519,7 @@ function renderDrill(){
 function searchRes(){const q=norm($("#dQ").value.trim());const r=$("#dRes");if(!q){r.innerHTML="";return;}
   const words=q.split(/\s+/);
   const L=playable().filter(i=>{const t=norm(i.title);return words.every(w=>t.includes(w));}).slice(0,8);
-  r.innerHTML=L.map(i=>`<button data-a="${i.id}">${i.star?"★ ":""}${esc(i.title)}</button>`).join("")||'<p class="hint">אין התאמה</p>';}
+  r.innerHTML=L.map(i=>`<button data-a="${i.id}">${esc(i.title)}</button>`).join("")||'<p class="hint">אין התאמה</p>';}
 $("#drill").addEventListener("input",e=>{if(e.target.id==="dQ")searchRes();});
 $("#drill").addEventListener("change",e=>{
   if(e.target.id==="dSec"){DS.sec=e.target.value;ls("drill",DS);DR.recent=[];nextQ();}
@@ -552,12 +577,24 @@ $("#file").addEventListener("change",async e=>{
   }catch(err){toast("זה לא קובץ ייצוא של הפתקים (qrh-notes.json)");}
 });
 
+/* ---------- v1 -> v2: re-read the untouched sections from the original notes (v1 dropped spaces in some lines) ---------- */
+function migrate(){
+  const keep=DB.sections.filter(s=>!s.dirty);
+  const fresh=parseExport({kind:"pad737-notes-html",folder:DB.src.folder,exported:DB.src.exported,notes:keep.map(s=>({name:s.name,html:s.raw,modified:s.rawModified}))});
+  const sidOf=new Map(fresh.sections.map(f=>[f.id,DB.sections.find(s=>s.name===f.name).id]));
+  const bySec=new Map();
+  fresh.items.forEach(i=>{const sid=sidOf.get(i.sec);i.id=sid+i.id.slice(i.sec.length);i.sec=sid;(bySec.get(sid)||bySec.set(sid,[]).get(sid)).push(i);});
+  DB.items=DB.sections.flatMap(s=>s.dirty?DB.items.filter(i=>i.sec===s.id):(bySec.get(s.id)||[]));
+  DB.v=2;TXT.clear();DIAG_CACHE.clear();save();
+}
+
 /* ---------- start ---------- */
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.v)));
 window.addEventListener("beforeunload",e=>{if(EDIT&&editChanged()){e.preventDefault();e.returnValue="";}});
 (async()=>{
   try{DB=await idb("readonly",s=>s.get("db"))||null;}catch(e){DB=null;}
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  if(DB&&(DB.v||1)<2)migrate();
   CUR=ls("cur");updDirty();
   setView(DB?(ls("view")||"lib"):"data");
 })();
