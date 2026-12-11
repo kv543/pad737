@@ -1,4 +1,4 @@
-const CACHE = "qrh737-v2";
+const CACHE = "qrh737-v3";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith("qrh737-") && x !== CACHE).map(x => caches.delete(x))))); self.clients.claim(); });

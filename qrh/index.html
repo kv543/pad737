@@ -504,7 +504,7 @@ function renderDrill(){
     if(DS.mode==="choice"||DR.done){
       const opts=DR.done&&DS.mode==="search"?[...new Set([DR.pick,c.id])]:DR.opts;
       h+=`<div class="ans">${opts.map(id=>{const i=byId(id);if(!i)return"";const cls=DR.done?(id===c.id?"right":id===DR.pick?"wrong":""):"";
-        return`<button data-a="${id}" class="${cls}"${DR.done?" disabled":""}>${i.star?"★ ":""}${esc(i.title)}</button>`;}).join("")}</div>`;
+        return`<button data-a="${id}" class="${cls}"${DR.done?" disabled":""}>${esc(i.title)}</button>`;}).join("")}</div>`;
     }else h+=`<input class="srch" id="dQ" placeholder="Type checklist name…" autocomplete="off" autocorrect="off" spellcheck="false"><div class="ans" id="dRes"></div>`;
     if(DR.done){const ok=DR.pick===c.id;
       h+=`<div class="fb ${ok?"ok":"no"}">${ok?"✓ נכון":"✗ התשובה הנכונה:"} <span class="t">${esc(c.title)}</span> <span style="font-weight:400">(<span dir="ltr">${esc(short(secOf(c.sec)))}</span>)</span></div>
@@ -519,7 +519,7 @@ function renderDrill(){
 function searchRes(){const q=norm($("#dQ").value.trim());const r=$("#dRes");if(!q){r.innerHTML="";return;}
   const words=q.split(/\s+/);
   const L=playable().filter(i=>{const t=norm(i.title);return words.every(w=>t.includes(w));}).slice(0,8);
-  r.innerHTML=L.map(i=>`<button data-a="${i.id}">${i.star?"★ ":""}${esc(i.title)}</button>`).join("")||'<p class="hint">אין התאמה</p>';}
+  r.innerHTML=L.map(i=>`<button data-a="${i.id}">${esc(i.title)}</button>`).join("")||'<p class="hint">אין התאמה</p>';}
 $("#drill").addEventListener("input",e=>{if(e.target.id==="dQ")searchRes();});
 $("#drill").addEventListener("change",e=>{
   if(e.target.id==="dSec"){DS.sec=e.target.value;ls("drill",DS);DR.recent=[];nextQ();}
