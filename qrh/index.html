@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="QRH 737">
+<meta name="theme-color" content="#0d1117">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>QRH 737</title>
+<style>
+:root{
+  --bg:#0d1117; --panel:#161b22; --panel2:#1f2630; --line:#2d3540; --text:#e6edf3; --muted:#8b97a5;
+  --accent:#3fb6ff; --ok:#2ea043; --okBg:#10291a; --bad:#f85149; --badBg:#3a1517; --mark:#6b4f00; --star:#f0b429;
+  --r:12px;
+}
+@media (prefers-color-scheme: light){:root{
+  --bg:#f3f4f6; --panel:#ffffff; --panel2:#eef1f5; --line:#d0d7de; --text:#111827; --muted:#5b6573;
+  --accent:#0969da; --ok:#1a7f37; --okBg:#dafbe1; --bad:#cf222e; --badBg:#ffebe9; --mark:#fff1a8; --star:#9a6700;
+}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:17px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+.app{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+/* iPadOS blurs the top strip, so the toolbar sits at the bottom (as in Pad 737) */
+.topspace{flex:none;height:calc(max(env(safe-area-inset-top), 20px) + 8px)}
+header{flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line)}
+.tabs{display:flex;gap:6px}
+.tab,.btn{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:8px 14px;min-height:44px;white-space:nowrap;cursor:pointer}
+.tab.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.tab .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--star);margin-inline-start:6px;vertical-align:middle}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.on{border-color:var(--star);color:var(--star);font-weight:600}
+.btn:disabled{opacity:.45}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.search{flex:1;display:flex;gap:6px;align-items:center;min-width:220px}
+.search input{flex:1;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:6px 12px;font-size:16px}
+#hitCount{color:var(--muted);font-size:14px;white-space:nowrap}
+main{flex:1;min-height:0;overflow:hidden;padding:0 12px 12px}
+.view{display:none;height:100%}
+.view.on{display:flex}
+/* library */
+#vLib{gap:12px}
+.list{flex:none;width:330px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:6px}
+.note{flex:1;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 22px 40px}
+.sec,.it,.add{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;text-align:left;padding:9px 10px;border-radius:8px;cursor:pointer;min-height:44px}
+.sec{font-weight:700;color:var(--text)}
+.sec::before{content:"▸";color:var(--muted);font-size:12px}
+.sec.open::before{content:"▾"}
+.sec span,.it span{flex:1}
+.sec small,.it small{color:var(--muted);font-weight:400;font-size:13px}
+.it{padding-left:26px;font-size:15px}
+.it.on{background:var(--panel2);box-shadow:inset 3px 0 var(--accent)}
+.it .st,.star{color:var(--star)}
+.it.intro span{font-style:italic;color:var(--muted)}
+.add{padding-left:26px;color:var(--accent);font-size:14px;justify-content:flex-end;direction:rtl}
+.empty{color:var(--muted);padding:12px;text-align:center}
+.nhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.crumb{flex:1;color:var(--muted);font-size:14px;text-align:left}
+.note h1{font-size:30px;line-height:1.15;margin:6px 0 4px;text-align:left}
+.meta{color:var(--muted);font-size:13px;margin-bottom:14px}
+.nbody{font-size:17px;line-height:1.6}
+.nbody h3{font-size:18px;margin:14px 0 4px;color:var(--accent)}
+.nbody ul,.nbody ol{margin:2px 0;padding-inline-start:26px}
+.nbody b,.nbody strong{font-weight:700}
+.nbody img{max-width:100%;height:auto}
+.nbody[contenteditable]{outline:2px dashed var(--accent);outline-offset:6px;border-radius:4px;min-height:200px;padding:4px}
+mark{background:var(--mark);color:inherit;border-radius:3px}
+mark.cur{outline:2px solid var(--star)}
+.tools{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:-16px;background:var(--panel);padding:8px 0;z-index:2;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tools .btn{min-width:44px;padding:8px 10px}
+.titlein{width:100%;font-size:26px;font-weight:700;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:6px 10px;margin:4px 0 8px}
+label.chk{display:inline-flex;align-items:center;gap:6px;min-height:44px;cursor:pointer}
+label.chk input{width:22px;height:22px}
+.back{display:none}
+@media (max-width:860px){
+  .list{width:100%}
+  #vLib.shownote .list{display:none}
+  #vLib:not(.shownote) .note{display:none}
+  .back{display:inline-block}
+  .note{padding:12px 14px 40px}
+}
+/* drill */
+#vDrill,#vData{overflow:auto;flex-direction:column;align-items:center}
+.wrap{width:100%;max-width:860px;display:flex;flex-direction:column;gap:12px;padding-bottom:24px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.opts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.opts select{min-height:44px;border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:6px 10px;max-width:100%}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--panel2);padding:8px 12px;min-height:44px;cursor:pointer}
+.seg button.on{background:var(--accent);color:#fff;font-weight:600}
+.score{color:var(--muted);font-size:14px;margin-inline-start:auto}
+.q h2{margin:0 0 8px;font-size:15px;color:var(--muted);font-weight:600}
+.dl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.dl li{font-size:20px;line-height:1.45;padding:10px 14px;background:var(--panel2);border-radius:10px;border-inline-start:4px solid var(--accent)}
+.dl li.extra{border-color:var(--muted);color:var(--muted);font-size:17px}
+.ans{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px;margin-top:12px}
+.ans button{direction:ltr;text-align:left;border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:12px 14px;min-height:52px;font-size:17px;cursor:pointer}
+.ans button.right{background:var(--okBg);border-color:var(--ok);font-weight:700}
+.ans button.wrong{background:var(--badBg);border-color:var(--bad)}
+.fb{margin-top:12px;padding:12px 14px;border-radius:10px;font-weight:600}
+.fb.ok{background:var(--okBg);color:var(--ok)}
+.fb.no{background:var(--badBg);color:var(--bad)}
+.fb .t{direction:ltr;unicode-bidi:isolate}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.srch{width:100%;min-height:48px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 12px;font-size:18px;direction:ltr;text-align:left;margin-top:12px}
+.weak{list-style:none;margin:0;padding:0}
+.weak li{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.weak li:last-child{border:0}
+.weak button{flex:1;direction:ltr;text-align:left;border:0;background:none;padding:6px 0;cursor:pointer;color:var(--accent)}
+.weak small{color:var(--muted);white-space:nowrap}
+.hint{color:var(--muted);font-size:15px}
+.stat{font-size:15px;line-height:1.8}
+.stat b{font-variant-numeric:tabular-nums}
+/* dialog + toast */
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:20px;z-index:20}
+.dlg.on{display:flex}
+.dlg .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:460px;width:100%}
+.dlg p{margin:0 0 14px}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topspace"></div>
+  <main>
+    <section class="view" id="vLib">
+      <nav class="list" id="list" aria-label="צ׳קליסטים"></nav>
+      <article class="note" id="note"></article>
+    </section>
+    <section class="view" id="vDrill"><div class="wrap" id="drill"></div></section>
+    <section class="view" id="vData"><div class="wrap" id="data"></div></section>
+  </main>
+  <header>
+    <div class="tabs">
+      <button class="tab" data-v="lib">ספרייה</button>
+      <button class="tab" data-v="drill">תרגול אבחנה</button>
+      <button class="tab" data-v="data">קובץ<span class="dot" id="dirtyDot" hidden></span></button>
+    </div>
+    <div class="search" id="searchBox">
+      <input id="q" type="search" enterkeyhint="search" placeholder="חיפוש בכל הפתקים…" autocomplete="off" autocorrect="off" spellcheck="false">
+      <span id="hitCount"></span>
+      <button class="btn" id="starOnly" title="רק צ׳קליסטים מסומנים בכוכבית">★</button>
+    </div>
+  </header>
+</div>
+<div class="dlg" id="dlg"><div class="box" id="dlgBox"></div></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script>
+{
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const BIDI=/[‎‏‪-‮⁦-⁩]/;
+// search normalisation, one character at a time so matches can be mapped back to the text
+const nch=c=>BIDI.test(c)||/[֑-ׇ]/.test(c)?"":/[״"“”]/.test(c)?'"':/[׳'‘’`]/.test(c)?"'":/[–—]/.test(c)?"-":c===" "?" ":c.toLowerCase();
+const norm=t=>{let o="";for(const c of t)o+=nch(c);return o;};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const fmtDate=s=>{if(!s)return"";const d=new Date(s);return isNaN(d)?"":d.toLocaleDateString("he-IL",{day:"numeric",month:"numeric",year:"numeric"})+" "+d.toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"});};
+let toastT;
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("on"),2600);}
+function ask(msg,buttons){ // buttons: [[label, fn, cls]]
+  const box=$("#dlgBox");box.innerHTML="";const p=document.createElement("p");p.textContent=msg;box.append(p);
+  const row=document.createElement("div");row.className="row";
+  buttons.forEach(([l,fn,cls])=>{const b=document.createElement("button");b.className="btn "+(cls||"");b.textContent=l;b.onclick=()=>{$("#dlg").classList.remove("on");fn&&fn();};row.append(b);});
+  box.append(row);$("#dlg").classList.add("on");
+}
+
+/* ---------- storage (IndexedDB, this iPad only) ---------- */
+const idb=(mode,fn)=>new Promise((res,rej)=>{const r=indexedDB.open("qrh737",1);
+  r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onerror=()=>rej(r.error);
+  r.onsuccess=()=>{const tx=r.result.transaction("kv",mode);const q=fn(tx.objectStore("kv"));tx.oncomplete=()=>{res(q&&q.result);r.result.close();};tx.onerror=()=>rej(tx.error);};});
+let DB=null, saving=Promise.resolve();
+function save(){ saving=saving.then(()=>idb("readwrite",s=>s.put(DB,"db"))).catch(()=>toast("השמירה באייפד נכשלה")); updDirty(); return saving; }
+let statT; function saveSoon(){clearTimeout(statT);statT=setTimeout(save,800);}
+
+/* ---------- import: Apple Notes export (kind pad737-notes-html) -> one card per checklist ---------- */
+const SEP_HTML='\n<div><br></div>\n<div><h2>—</h2></div>\n<div><br></div>\n';
+const KEEP=/^(DIV|P|BR|B|STRONG|I|EM|U|UL|OL|LI|H1|H2|H3|H4|TABLE|THEAD|TBODY|TR|TD|TH|IMG|BLOCKQUOTE|HR)$/;
+function cleanHTML(html){
+  const doc=new DOMParser().parseFromString("<div id=r>"+html+"</div>","text/html"), root=doc.getElementById("r");
+  const walk=n=>[...n.children].forEach(c=>{walk(c);
+    if(/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|LINK|META)$/.test(c.tagName)){c.remove();return;}
+    if(!KEEP.test(c.tagName)){c.replaceWith(...c.childNodes);return;}
+    const src=c.tagName==="IMG"?c.getAttribute("src"):null;
+    [...c.attributes].forEach(a=>c.removeAttribute(a.name));
+    if(c.tagName==="IMG"){if(src&&/^data:image\//.test(src))c.setAttribute("src",src);else c.remove();}});
+  walk(root);
+  let h=root.innerHTML;
+  for(let k=0;k<3;k++){
+    h=h.replace(/<b>(\s*)<\/b>/g,"$1").replace(/<\/b>(\s*)<b>/g,"$1").replace(/<b>\s*(<br>)?\s*<\/b>/g,"")
+     .replace(/<div>\s*<b>\s*<h3>\s*(<br>)?\s*<\/h3>\s*<\/b>\s*<\/div>/g,"").replace(/<h([23])>\s*(<br>)?\s*<\/h\1>/g,"")
+     .replace(/<b>\s*<h3>([\s\S]*?)<\/h3>\s*<\/b>/g,"<h3>$1</h3>");
+  }
+  h=h.replace(/(<div>\s*<br>\s*<\/div>\s*){2,}/g,"<div><br></div>\n")
+     .replace(/^\s*(<div>\s*(<br>|<b><br><\/b>)?\s*<\/div>\s*)+/,"").replace(/(\s*<div>\s*(<br>)?\s*<\/div>)+\s*$/,"");
+  return h.trim();
+}
+const h2text=el=>[...(el.tagName==="H2"?[el]:el.querySelectorAll("h2"))].map(x=>x.textContent).join(" ").replace(/\s+/g," ").trim();
+const isSep=c=>c.nodeType===1&&(c.tagName==="H2"||c.querySelector("h2"))&&c.textContent.trim()==="—";
+const hasText=nodes=>nodes.some(n=>(n.textContent||"").trim()||(n.querySelector&&n.querySelector("img")));
+const serial=nodes=>{const d=document.createElement("div");nodes.forEach(n=>d.append(n.cloneNode(true)));return d.innerHTML;};
+const secNum=n=>{const m=n.match(/^\s*section\s*(\d+)/i);return m?+m[1]:999;};
+function parseExport(d){
+  if(!d||d.kind!=="pad737-notes-html"||!Array.isArray(d.notes)) throw new Error("kind");
+  const sections=[], items=[], extra=[]; let g=0;
+  const notes=[...d.notes].sort((a,b)=>secNum(a.name)-secNum(b.name)||a.name.localeCompare(b.name));
+  for(const n of notes){
+    if(/^\s*qrh\s+sections?\s*$/i.test(n.name)){extra.push({name:n.name,modified:n.modified,html:n.html});continue;}
+    const m=n.name.match(/^\s*section\s*(\d+)\s*[-–:]\s*(.*)$/i);
+    const sid=m?"s"+String(m[1]).padStart(2,"0"):"g"+(++g);
+    sections.push({id:sid,name:n.name,num:m?+m[1]:null,isSection:!!m,raw:n.html,rawModified:n.modified||null,dirty:false,modified:null});
+    const box=document.createElement("div");box.innerHTML=n.html;
+    const h1=box.querySelector("h1");
+    if(h1){let t=h1;while(t.parentNode!==box)t=t.parentNode;t.remove();}
+    if(!m){items.push({id:sid+"-01",sec:sid,title:n.name.trim(),star:false,general:true,html:cleanHTML(box.innerHTML)});continue;}
+    const chunks=[[]];
+    [...box.childNodes].forEach(c=>{if(isSep(c))chunks.push([]);else chunks[chunks.length-1].push(c);});
+    let k=0;
+    chunks.forEach((ch,ci)=>{
+      let pre=[],title=[],body=[],st="pre";
+      for(const c of ch){
+        if(st!=="body"&&c.nodeType===1&&(c.tagName==="H2"||c.querySelector("h2"))){const t=h2text(c);if(t){title.push(t);st="title";}continue;}
+        if(st==="pre")pre.push(c);else{st="body";body.push(c);}
+      }
+      if(!title.length){
+        if(hasText(pre)) items.push({id:sid+"-i"+ci,sec:sid,title:"הערות כלליות לפרק",intro:true,star:false,html:cleanHTML(serial(pre))});
+        return;
+      }
+      if(hasText(pre)) body=pre.concat(body);
+      let t=title.join(" ").replace(/\s+/g," ").trim();const star=/\*\s*$/.test(t);t=t.replace(/\*\s*$/,"").trim();
+      items.push({id:sid+"-"+String(++k).padStart(2,"0"),sec:sid,title:t,star,html:cleanHTML(serial(body))});
+    });
+  }
+  return {v:1,src:{kind:d.kind,folder:d.folder||"QRH",exported:d.exported||null},imported:new Date().toISOString(),
+    modified:null,lastExport:null,sections,items,extra,stats:{}};
+}
+
+/* ---------- export back to the same format (Pad 737 reads it as before) ---------- */
+function buildExport(){
+  const notes=DB.sections.map(s=>{
+    const its=DB.items.filter(i=>i.sec===s.id); let html;
+    const head=`<div><h1>${esc(s.name)}</h1></div>\n<div><br></div>\n`;
+    if(!s.dirty) html=s.raw;
+    else if(!s.isSection) html=head+its.map(i=>i.html).join("\n");
+    else{const intro=its.filter(i=>i.intro).map(i=>i.html+"\n<div><br></div>\n").join("");
+      html=head+intro+its.filter(i=>!i.intro).map(i=>`<div><h2>${esc(i.title)}${i.star?"*":""}</h2></div>\n<div><br></div>\n${i.html}`).join(SEP_HTML);}
+    return {name:s.name,modified:s.dirty?s.modified:s.rawModified,html};
+  });
+  return {kind:"pad737-notes-html",folder:DB.src.folder||"QRH",exported:new Date().toISOString(),notes:notes.concat(DB.extra||[])};
+}
+async function doExport(){
+  const txt=JSON.stringify(buildExport()), name="qrh-notes.json";
+  const file=new File([txt],name,{type:"application/json"});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});}
+    else{const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);}
+    DB.lastExport=new Date().toISOString();save();renderData();toast("הקובץ יוצא");
+  }catch(e){if(e&&e.name!=="AbortError")toast("הייצוא נכשל");}
+}
+
+/* ---------- text of a card, and its diagnosis lines (for the drill) ---------- */
+const TXT=new Map(), DIAG_CACHE=new Map();
+function lines(html){
+  const t=html.replace(/<(br|\/div|\/li|\/h\d|\/p|\/ul|\/ol|li)[^>]*>/gi,"\n").replace(/<[^>]+>/g,"");
+  const ta=document.createElement("textarea");ta.innerHTML=t;
+  return ta.value.replace(/[‎‏‪-‮ ]/g," ").split("\n").map(l=>l.replace(/\s+/g," ").trim()).filter(Boolean);
+}
+const DIAG=/^(זיהוי|משמעות|אבחנה|אבחנות|תנאים|אינדיקציות|אינדיקציה)/;
+const LABEL=/^(זיהוי|משמעות הנוריות|משמעות הנורית|משמעות|אבחנה|אבחנות|תנאים|אינדיקציות|אינדיקציה)\s*[-–:]?\s*/;
+const STOP=/(^המטרה|^המשמעות|^מטרה|תמצית|תפעול|פעולות|טיפים|עקרונות|^הטסה|^דיווח|^סיכום|^QRH|^FOR-DEC|^נתונים)/;
+function diagOf(i){
+  const key=i.id+"\n"+i.html; if(DIAG_CACHE.has(i.id)&&DIAG_CACHE.get(i.id).k===key) return DIAG_CACHE.get(i.id).d;
+  const L=lines(i.html); let out=[],on=false;
+  for(const l of L){
+    if(!on&&DIAG.test(l)){on=true;const r=l.replace(LABEL,"").trim();if(r&&r!==l)out.push(r);continue;}
+    if(on){if(STOP.test(l.slice(0,20)))break;out.push(l);}
+  }
+  if(!out.length) for(const l of L){if(STOP.test(l.slice(0,20))||l.startsWith("*")||l.includes("בהפנייה"))break;out.push(l);}
+  const d=out.map(o=>o.split(/\s*(?:המטרה|המשמעות)\s*[-–:]/)[0].replace(LABEL,"").trim()).filter(o=>o.length>3&&!/:$/.test(o)).slice(0,8);
+  DIAG_CACHE.set(i.id,{k:key,d});return d;
+}
+const textOf=i=>{const k=i.title+"\n"+i.html;const c=TXT.get(i.id);if(c&&c.k===k)return c.t;const t=norm(i.title+"\n"+lines(i.html).join("\n"));TXT.set(i.id,{k,t});return t;};
+const countIn=(t,q)=>{let n=0;for(let p=t.indexOf(q);p>=0;p=t.indexOf(q,p+q.length))n++;return n;};
+
+/* ---------- state ---------- */
+let VIEW="lib", CUR=null, Q="", STAR=false, EDIT=false, OPEN={}, HIT=0;
+const ls=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem("qrh737."+k));localStorage.setItem("qrh737."+k,JSON.stringify(v));}catch(e){return null;}};
+const byId=id=>DB&&DB.items.find(i=>i.id===id);
+const secOf=id=>DB.sections.find(s=>s.id===id);
+const short=s=>s.isSection?s.num+" · "+s.name.replace(/^\s*section\s*\d+\s*[-–:]\s*/i,""):s.name;
+const playable=()=>DB.items.filter(i=>!i.intro&&!i.general);
+function updDirty(){$("#dirtyDot").hidden=!(DB&&DB.modified&&(!DB.lastExport||DB.modified>DB.lastExport));}
+function markEdited(sec){const now=new Date().toISOString();sec.dirty=true;sec.modified=now;DB.modified=now;}
+
+/* ---------- views ---------- */
+function setView(v){
+  if(EDIT&&v!=="lib"){guardEdit(()=>setView(v));return;}
+  VIEW=v;ls("view",v);
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
+  document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on",s.id==="v"+v[0].toUpperCase()+v.slice(1)));
+  $("#searchBox").style.visibility=v==="lib"&&DB?"visible":"hidden";
+  if(!DB){renderData();return;}
+  if(v==="lib")renderLib();else if(v==="drill")renderDrill();else renderData();
+}
+
+/* ---------- library ---------- */
+function renderList(){
+  const nav=$("#list"),top=nav.scrollTop;let h="",total=0;
+  const curSec=CUR&&byId(CUR)?byId(CUR).sec:null;
+  for(const s of DB.sections){
+    let its=DB.items.filter(i=>i.sec===s.id);
+    if(STAR)its=its.filter(i=>i.star);
+    if(Q)its=its.filter(i=>countIn(textOf(i),Q)>0);
+    if((Q||STAR)&&!its.length)continue;
+    const filtered=Q||STAR, open=filtered||OPEN[s.id]||s.id===curSec;
+    const n=its.filter(i=>!i.intro).length;
+    h+=`<button class="sec${open?" open":""}" data-s="${s.id}" dir="ltr"><span>${esc(short(s))}</span><small>${n}</small></button>`;
+    if(!open)continue;
+    for(const i of its){const c=Q?countIn(textOf(i),Q):0;total+=c;
+      h+=`<button class="it${i.id===CUR?" on":""}${i.intro?" intro":""}" data-i="${i.id}" dir="${i.intro?"rtl":"ltr"}">${i.star?'<b class="st">★</b>':""}<span>${esc(i.title)}</span>${Q?`<small>${c}</small>`:""}</button>`;}
+    if(s.isSection&&!filtered)h+=`<button class="add" data-add="${s.id}">+ צ׳קליסט חדש בפרק</button>`;
+  }
+  nav.innerHTML=h||'<p class="empty">אין תוצאות</p>';nav.scrollTop=top;
+  $("#hitCount").textContent=Q?total+" תוצאות":"";
+}
+function renderLib(){
+  renderList();
+  if(!CUR||!byId(CUR)){const f=DB.items.find(i=>!i.intro);CUR=f&&f.id;}
+  if(EDIT)return;
+  showNote(CUR,false);
+}
+function showNote(id,mobile=true){
+  const i=byId(id);if(!i)return;CUR=id;ls("cur",id);EDIT=false;
+  const s=secOf(i.sec);
+  $("#note").innerHTML=`<div class="nhead"><button class="btn back" id="back">☰ רשימה</button><div class="crumb" dir="ltr">${esc(short(s))}</div><button class="btn" id="edit">ערוך</button></div>
+    <h1 dir="${i.intro?"rtl":"ltr"}">${i.star?'<span class="star">★</span> ':""}${esc(i.title)}</h1>
+    <div class="meta">${s.dirty&&s.modified?"פרק נערך באפליקציה: "+fmtDate(s.modified):s.rawModified?"עדכון אחרון בפתקים: "+fmtDate(s.rawModified):""}</div>
+    <div class="nbody" id="nbody" dir="rtl">${i.html}</div>`;
+  $("#note").scrollTop=0;
+  if(mobile)$("#vLib").classList.add("shownote");
+  renderList();
+  if(Q)markHits();
+}
+function markHits(){
+  const body=$("#nbody"),h1=$("#note h1");if(!body)return;const marks=[];
+  [h1,body].forEach(root=>{
+    const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);
+    nodes.forEach(n=>{const t=n.data;let nt="",idx=[];for(let k=0;k<t.length;k++){const c=nch(t[k]);if(c){nt+=c;idx.push(k);}}
+      const ranges=[];for(let p=nt.indexOf(Q);p>=0;p=nt.indexOf(Q,p+Q.length))ranges.push([idx[p],idx[p+Q.length-1]+1]);
+      for(let r=ranges.length-1;r>=0;r--){const [a,b]=ranges[r];const tail=n.splitText(a);tail.splitText(b-a);const m=document.createElement("mark");tail.replaceWith(m);m.append(tail);marks.unshift(m);}
+    });});
+  if(marks.length){HIT=Math.min(HIT,marks.length-1);marks[HIT].classList.add("cur");marks[HIT].scrollIntoView({block:"center"});}
+}
+/* editing */
+function startEdit(){
+  const i=byId(CUR);if(!i)return;EDIT=true;
+  $("#note").innerHTML=`<div class="tools">
+      <button class="btn primary" id="eSave">שמור</button><button class="btn" id="eCancel">ביטול</button>
+      <button class="btn" data-cmd="bold" title="הדגשה"><b>B</b></button>
+      <button class="btn" data-cmd="h3" title="כותרת משנה">כותרת</button>
+      <button class="btn" data-cmd="insertUnorderedList" title="רשימה">• רשימה</button>
+      <button class="btn" data-cmd="indent" title="הזחה">⇤</button><button class="btn" data-cmd="outdent" title="ביטול הזחה">⇥</button>
+      <button class="btn" data-cmd="undo" title="בטל">↶</button>
+      <span style="flex:1"></span>${i.intro?"":'<button class="btn danger" id="eDel">מחק צ׳קליסט</button>'}</div>
+    ${i.intro?"":`<input class="titlein" id="eTitle" dir="ltr" value="${esc(i.title)}" aria-label="שם הצ׳קליסט">
+    <label class="chk"><input type="checkbox" id="eStar"${i.star?" checked":""}> מסומן בכוכבית ★</label>`}
+    <div class="nbody" id="nbody" dir="rtl" contenteditable="true">${i.html}</div>
+    <p class="hint">הטקסט נשמר באייפד. כדי לעדכן את Pad 737, מייצאים קובץ בלשונית "קובץ".</p>`;
+  $("#nbody").focus();
+}
+function editChanged(){const i=byId(CUR);if(!EDIT||!i)return false;
+  return cleanHTML($("#nbody").innerHTML)!==i.html||($("#eTitle")&&$("#eTitle").value.trim()!==i.title)||($("#eStar")&&$("#eStar").checked!==i.star);}
+function saveEdit(){
+  const i=byId(CUR);if(!i)return;
+  const html=cleanHTML($("#nbody").innerHTML);
+  const title=$("#eTitle")?$("#eTitle").value.trim().replace(/\*+$/,"").trim()||i.title:i.title;
+  const star=$("#eStar")?$("#eStar").checked:i.star;
+  if(html!==i.html||title!==i.title||star!==i.star){
+    i.html=html;i.title=title;i.star=star;const s=secOf(i.sec);
+    if(i.general)s.name=title;
+    markEdited(s);save();toast("נשמר");
+  }
+  EDIT=false;showNote(CUR,true);
+}
+function guardEdit(next){
+  if(!editChanged()){EDIT=false;next();return;}
+  ask("יש שינויים שלא נשמרו בצ׳קליסט הזה.",[["שמור",()=>{saveEdit();next();},"primary"],["זרוק שינויים",()=>{EDIT=false;next();},"danger"],["המשך לערוך"]]);
+}
+function addItem(sid){
+  const s=secOf(sid);const its=DB.items.filter(i=>i.sec===sid);
+  const last=its[its.length-1], at=last?DB.items.indexOf(last)+1:DB.items.length;
+  const it={id:sid+"-n"+Date.now().toString(36),sec:sid,title:"New checklist",star:false,added:true,
+    html:"<div><b>אבחנה</b> - </div>\n<div><br></div>\n<div><b>תמצית הפעולות</b>:</div>\n<ul><li></li></ul>"};
+  DB.items.splice(at,0,it);markEdited(s);save();CUR=it.id;OPEN[sid]=true;renderList();$("#vLib").classList.add("shownote");startEdit();
+  $("#eTitle").select();
+}
+function delItem(){
+  const i=byId(CUR);if(!i)return;
+  ask(`למחוק את "${i.title}"? המחיקה תיכנס גם לקובץ הבא שתייצא.`,[["מחק",()=>{
+    const s=secOf(i.sec),k=DB.items.indexOf(i);DB.items.splice(k,1);delete DB.stats[i.id];markEdited(s);save();EDIT=false;
+    const nx=DB.items.filter(x=>x.sec===s.id&&!x.intro)[0]||DB.items.find(x=>!x.intro);CUR=nx&&nx.id;renderLib();toast("נמחק");},"danger"],["ביטול"]]);
+}
+$("#list").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  const go=()=>{
+    if(b.dataset.s){const id=b.dataset.s;const cur=CUR&&byId(CUR);OPEN[id]=!(OPEN[id]||(cur&&cur.sec===id));if(cur&&cur.sec===id&&!OPEN[id])OPEN[id]=false;renderList();}
+    else if(b.dataset.i){HIT=0;showNote(b.dataset.i);}
+    else if(b.dataset.add)addItem(b.dataset.add);
+  };
+  if(EDIT&&!b.dataset.s)guardEdit(go);else go();
+});
+$("#note").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.id==="back"){$("#vLib").classList.remove("shownote");return;}
+  if(b.id==="edit")startEdit();
+  else if(b.id==="eSave")saveEdit();
+  else if(b.id==="eCancel")guardEdit(()=>showNote(CUR,true));
+  else if(b.id==="eDel")delItem();
+  else if(b.dataset.cmd){const c=b.dataset.cmd;$("#nbody").focus();
+    if(c==="h3")document.execCommand("formatBlock",false,document.queryCommandValue("formatBlock").toLowerCase()==="h3"?"div":"h3");
+    else document.execCommand(c,false,null);}
+});
+$("#note").addEventListener("mousedown",e=>{if(e.target.closest("[data-cmd]"))e.preventDefault();}); // keep the text selection
+$("#q").addEventListener("input",()=>{Q=norm($("#q").value.trim());HIT=0;if(VIEW!=="lib")return;renderList();
+  if(Q){const cur=byId(CUR);if(!cur||!countIn(textOf(cur),Q)){const f=DB.items.find(i=>(!STAR||i.star)&&countIn(textOf(i),Q));if(f){showNote(f.id,false);return;}}}
+  if(!EDIT)showNote(CUR,false);});
+$("#q").addEventListener("keydown",e=>{if(e.key!=="Enter"||!Q)return;e.preventDefault();
+  // Enter: next hit, then next card
+  const m=document.querySelectorAll("#note mark");if(HIT+1<m.length){HIT++;showNote(CUR,false);return;}
+  const list=DB.items.filter(i=>(!STAR||i.star)&&countIn(textOf(i),Q));const k=list.findIndex(i=>i.id===CUR);const nx=list[(k+1)%list.length];HIT=0;if(nx)showNote(nx.id,false);});
+$("#starOnly").addEventListener("click",()=>{STAR=!STAR;$("#starOnly").classList.toggle("on",STAR);renderList();});
+
+/* ---------- diagnosis drill ---------- */
+let DS=ls("drill")||{sec:"",star:false,mode:"choice",full:false};
+let DR={cur:null,lines:[],shown:1,done:false,pick:null,opts:[],ok:0,n:0,recent:[]};
+function pool(){return playable().filter(i=>(!DS.sec||i.sec===DS.sec)&&(!DS.star||i.star)&&diagOf(i).length);}
+function weight(i){const s=DB.stats[i.id]||{ok:0,bad:0};return Math.max(.4,1+2*s.bad-.5*s.ok)*(DR.recent.includes(i.id)?.05:1);}
+function nextQ(){
+  const P=pool();if(!P.length){DR.cur=null;renderDrill();return;}
+  let r=Math.random()*P.reduce((a,i)=>a+weight(i),0),pick=P[0];
+  for(const i of P){r-=weight(i);if(r<=0){pick=i;break;}}
+  DR.cur=pick.id;DR.recent=[pick.id,...DR.recent].slice(0,Math.min(6,P.length-1));
+  DR.lines=shuffle([...diagOf(pick)]);DR.shown=DS.full?DR.lines.length:1;DR.done=false;DR.pick=null;
+  const all=playable().filter(i=>i.id!==pick.id);
+  const same=shuffle(all.filter(i=>i.sec===pick.sec)).slice(0,2);
+  const rest=shuffle(all.filter(i=>!same.includes(i))).slice(0,3-same.length);
+  DR.opts=shuffle([pick,...same,...rest]).map(i=>i.id);
+  renderDrill();
+}
+function answer(id){
+  if(DR.done)return;const c=byId(DR.cur);DR.done=true;DR.pick=id;DR.n++;
+  const right=id===c.id;if(right)DR.ok++;
+  const s=DB.stats[c.id]||(DB.stats[c.id]={ok:0,bad:0,last:null});right?s.ok++:s.bad++;s.last=new Date().toISOString();saveSoon();
+  renderDrill();
+}
+function renderDrill(){
+  const box=$("#drill");if(!DB)return;
+  const secs=DB.sections.filter(s=>s.isSection);
+  let h=`<div class="card opts">
+    <select id="dSec" aria-label="פרק">${["<option value=''>כל הפרקים</option>",...secs.map(s=>`<option value="${s.id}"${DS.sec===s.id?" selected":""}>${esc(short(s))}</option>`)].join("")}</select>
+    <label class="chk"><input type="checkbox" id="dStar"${DS.star?" checked":""}> רק ★</label>
+    <span class="seg"><button data-mode="choice" class="${DS.mode==="choice"?"on":""}">4 אפשרויות</button><button data-mode="search" class="${DS.mode==="search"?"on":""}">חיפוש חופשי</button></span>
+    <span class="seg"><button data-full="0" class="${!DS.full?"on":""}">שורה אחת</button><button data-full="1" class="${DS.full?"on":""}">כל האבחנה</button></span>
+    <span class="score">${DR.n?`${DR.ok}/${DR.n} נכונות בסבב`:""}</span></div>`;
+  const c=DR.cur&&byId(DR.cur);
+  if(!c){h+=`<div class="card"><p>${pool().length?"":"אין צ׳קליסטים עם שורות אבחנה בבחירה הזאת."}</p><button class="btn primary" id="dNext">התחל תרגול</button></div>`;}
+  else{
+    const shown=DR.done?DR.lines:DR.lines.slice(0,DR.shown);
+    h+=`<div class="card q"><h2>אבחנה: איזה צ׳קליסט קוראים?</h2><ul class="dl">${shown.map((l,k)=>`<li class="${k>=DR.shown?"extra":""}">${esc(l)}</li>`).join("")}</ul>`;
+    if(!DR.done&&DR.shown<DR.lines.length)h+=`<div class="row"><button class="btn" id="dMore">עוד שורה (${DR.lines.length-DR.shown})</button></div>`;
+    if(DS.mode==="choice"||DR.done){
+      const opts=DR.done&&DS.mode==="search"?[...new Set([DR.pick,c.id])]:DR.opts;
+      h+=`<div class="ans">${opts.map(id=>{const i=byId(id);if(!i)return"";const cls=DR.done?(id===c.id?"right":id===DR.pick?"wrong":""):"";
+        return`<button data-a="${id}" class="${cls}"${DR.done?" disabled":""}>${i.star?"★ ":""}${esc(i.title)}</button>`;}).join("")}</div>`;
+    }else h+=`<input class="srch" id="dQ" placeholder="Type checklist name…" autocomplete="off" autocorrect="off" spellcheck="false"><div class="ans" id="dRes"></div>`;
+    if(DR.done){const ok=DR.pick===c.id;
+      h+=`<div class="fb ${ok?"ok":"no"}">${ok?"✓ נכון":"✗ התשובה הנכונה:"} <span class="t">${esc(c.title)}</span> <span style="font-weight:400">(<span dir="ltr">${esc(short(secOf(c.sec)))}</span>)</span></div>
+      <div class="row"><button class="btn primary" id="dNext">הבא</button><button class="btn" id="dOpen">פתח את הצ׳קליסט</button></div>`;}
+    h+=`</div>`;
+  }
+  const weak=playable().map(i=>({i,s:DB.stats[i.id]})).filter(x=>x.s&&x.s.bad>0).sort((a,b)=>(b.s.bad-b.s.ok)-(a.s.bad-a.s.ok)||b.s.bad-a.s.bad).slice(0,10);
+  if(weak.length)h+=`<div class="card"><h3 style="margin:0 0 6px;font-size:16px">לחזרה: הכי הרבה טעויות</h3><ul class="weak">${weak.map(x=>`<li><button data-open="${x.i.id}">${esc(x.i.title)}</button><small>✗ ${x.s.bad} · ✓ ${x.s.ok}</small></li>`).join("")}</ul></div>`;
+  box.innerHTML=h;
+  if($("#dQ")){$("#dQ").focus();}
+}
+function searchRes(){const q=norm($("#dQ").value.trim());const r=$("#dRes");if(!q){r.innerHTML="";return;}
+  const words=q.split(/\s+/);
+  const L=playable().filter(i=>{const t=norm(i.title);return words.every(w=>t.includes(w));}).slice(0,8);
+  r.innerHTML=L.map(i=>`<button data-a="${i.id}">${i.star?"★ ":""}${esc(i.title)}</button>`).join("")||'<p class="hint">אין התאמה</p>';}
+$("#drill").addEventListener("input",e=>{if(e.target.id==="dQ")searchRes();});
+$("#drill").addEventListener("change",e=>{
+  if(e.target.id==="dSec"){DS.sec=e.target.value;ls("drill",DS);DR.recent=[];nextQ();}
+  if(e.target.id==="dStar"){DS.star=e.target.checked;ls("drill",DS);DR.recent=[];nextQ();}
+});
+$("#drill").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.a)answer(b.dataset.a);
+  else if(b.id==="dNext")nextQ();
+  else if(b.id==="dMore"){DR.shown++;renderDrill();}
+  else if(b.id==="dOpen"||b.dataset.open){const id=b.dataset.open||DR.cur;CUR=id;setView("lib");showNote(id);}
+  else if(b.dataset.mode){DS.mode=b.dataset.mode;ls("drill",DS);renderDrill();}
+  else if(b.dataset.full){DS.full=b.dataset.full==="1";ls("drill",DS);if(!DR.done&&DR.cur)DR.shown=DS.full?DR.lines.length:1;renderDrill();}
+});
+
+/* ---------- file tab ---------- */
+function renderData(){
+  const box=$("#data");
+  if(!DB){box.innerHTML=`<div class="card"><h2 style="margin-top:0">QRH 737</h2>
+    <p>טוענים פעם אחת את הקובץ <b dir="ltr">qrh-notes.json</b> (הייצוא של תיקיית QRH מהפתקים). הוא נשמר רק באייפד הזה ולא נשלח לשום מקום.</p>
+    <div class="row"><button class="btn primary" id="load">טען קובץ</button></div></div>`;return;}
+  const n=playable().length, edited=DB.sections.filter(s=>s.dirty).length, dg=playable().filter(i=>diagOf(i).length).length;
+  const tot=Object.values(DB.stats).reduce((a,s)=>({ok:a.ok+s.ok,bad:a.bad+s.bad}),{ok:0,bad:0});
+  const pending=DB.modified&&(!DB.lastExport||DB.modified>DB.lastExport);
+  box.innerHTML=`<div class="card stat">
+      <div><b>${n}</b> צ׳קליסטים ב-<b>${DB.sections.filter(s=>s.isSection).length}</b> פרקים · <b>${dg}</b> עם שורות אבחנה לתרגול</div>
+      <div>נטען מקובץ שיוצא ב-${fmtDate(DB.src.exported)||"?"} · נטען לאייפד ב-${fmtDate(DB.imported)}</div>
+      <div>פרקים שנערכו באפליקציה: <b>${edited}</b>${DB.modified?" · עריכה אחרונה "+fmtDate(DB.modified):""}</div>
+      <div>ייצוא אחרון: ${DB.lastExport?fmtDate(DB.lastExport):"עדיין לא"}${pending?' · <b style="color:var(--star)">יש שינויים שלא יוצאו</b>':""}</div>
+      <div>תרגול: <b>${tot.ok+tot.bad}</b> תשובות, <b>${tot.ok}</b> נכונות</div></div>
+    <div class="card"><h3 style="margin:0 0 6px">ייצוא ל-Pad 737 וגיבוי</h3>
+      <p class="hint">יוצר <span dir="ltr">qrh-notes.json</span> באותו פורמט של הייצוא מהפתקים. שומרים אותו ב-Files, וב-Pad 737 לוחצים "טען קובץ" ובוחרים אותו. כדאי לייצא אחרי כל עריכה: הנתונים כאן שמורים רק באייפד הזה, והקובץ הוא הגיבוי.</p>
+      <div class="row"><button class="btn primary" id="exp">ייצא qrh-notes.json</button></div></div>
+    <div class="card"><h3 style="margin:0 0 6px">טעינת קובץ</h3>
+      <p class="hint">טעינה מחליפה את כל הפתקים כאן בתוכן הקובץ (למשל גיבוי שייצאת). סטטיסטיקת התרגול נשמרת לצ׳קליסטים באותו שם.</p>
+      <div class="row"><button class="btn" id="load">טען קובץ…</button><button class="btn danger" id="resetStats">אפס סטטיסטיקת תרגול</button></div></div>`;
+}
+$("#data").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.id==="load"){
+    if(DB&&DB.modified&&(!DB.lastExport||DB.modified>DB.lastExport))ask("יש עריכות שעוד לא יוצאו. טעינת קובץ תמחק אותן.",[["ייצא קודם",doExport,"primary"],["טען בכל זאת",()=>$("#file").click(),"danger"],["ביטול"]]);
+    else $("#file").click();}
+  else if(b.id==="exp")doExport();
+  else if(b.id==="resetStats")ask("לאפס את כל סטטיסטיקת התרגול?",[["אפס",()=>{DB.stats={};save();renderData();},"danger"],["ביטול"]]);
+});
+$("#file").addEventListener("change",async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{
+    const nd=parseExport(JSON.parse(await f.text()));
+    if(DB){ // keep drill stats by checklist name
+      const old=new Map(DB.items.map(i=>[i.sec+"|"+i.title,DB.stats[i.id]]));
+      nd.items.forEach(i=>{const s=old.get(i.sec+"|"+i.title);if(s)nd.stats[i.id]=s;});
+    }
+    DB=nd;TXT.clear();DIAG_CACHE.clear();CUR=null;await save();
+    toast(`נטענו ${playable().length} צ׳קליסטים`);setView("lib");
+  }catch(err){toast("זה לא קובץ ייצוא של הפתקים (qrh-notes.json)");}
+});
+
+/* ---------- start ---------- */
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.v)));
+window.addEventListener("beforeunload",e=>{if(EDIT&&editChanged()){e.preventDefault();e.returnValue="";}});
+(async()=>{
+  try{DB=await idb("readonly",s=>s.get("db"))||null;}catch(e){DB=null;}
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  CUR=ls("cur");updDirty();
+  setView(DB?(ls("view")||"lib"):"data");
+})();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
