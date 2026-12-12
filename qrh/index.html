@@ -263,14 +263,24 @@ function buildExport(){
   });
   return {kind:"pad737-notes-html",folder:DB.src.folder||"QRH",exported:new Date().toISOString(),notes:notes.concat(DB.extra||[])};
 }
+function download(txt,name){
+  const u=URL.createObjectURL(new Blob([txt],{type:"application/json"})),a=document.createElement("a");
+  a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);
+}
+// iPad: the share sheet ("Save to Files"). Mac/PC: a normal download. If the share sheet refuses
+// the file (some Safari versions do for .json), fall back to the download instead of failing.
 async function doExport(){
-  const txt=JSON.stringify(buildExport()), name="qrh-notes.json";
-  const file=new File([txt],name,{type:"application/json"});
-  try{
-    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});}
-    else{const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);}
-    DB.lastExport=new Date().toISOString();save();renderData();toast("הקובץ יוצא");
-  }catch(e){if(e&&e.name!=="AbortError")toast("הייצוא נכשל");}
+  const name="qrh-notes.json";let txt;
+  try{txt=JSON.stringify(buildExport());}catch(e){toast("בניית הקובץ נכשלה: "+((e&&e.message)||e));return;}
+  let done=false;
+  const touch=navigator.maxTouchPoints>1;
+  if(touch&&navigator.share&&navigator.canShare){
+    const file=new File([txt],name,{type:"application/json"});
+    let ok=false;try{ok=navigator.canShare({files:[file]});}catch(e){}
+    if(ok){try{await navigator.share({files:[file]});done=true;}catch(e){if(e&&e.name==="AbortError")return;}}
+  }
+  if(!done){try{download(txt,name);done=true;}catch(e){toast("הייצוא נכשל: "+((e&&(e.name||e.message))||e));return;}}
+  DB.lastExport=new Date().toISOString();save();renderData();toast("הקובץ יוצא");
 }
 
 /* ---------- text of a card, and its diagnosis lines (for the drill) ---------- */
