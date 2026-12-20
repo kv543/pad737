@@ -94,6 +94,15 @@ textarea{width:100%;min-height:96px;resize:vertical;background:var(--panel2);bor
 .wgrid .item .lbl{font-size:16px}
 .wgrid .item .box{width:22px;height:22px}
 .wgrid .item .t{display:none}
+.info.more{width:28px;font-size:15px;transition:transform .15s}
+.info.more.on{transform:rotate(180deg);border-left:none;border-right:1px solid var(--line)}
+.wnote{margin-top:8px;border:1px solid var(--winter);border-radius:10px;background:var(--panel2)}
+.wnote .wh{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 2px 12px;border-bottom:1px solid var(--line);font-weight:700;color:var(--winter)}
+.wnote .wb{max-height:42vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 12px 10px;font-size:15px;line-height:1.4}
+.wnote h4{margin:10px 0 2px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.wnote ul{margin:0;padding-left:18px}
+.wnote li{margin:3px 0}
+.wnote b{color:var(--text)}
 .linkbtn{background:none;border:none;color:var(--accent);font-size:13px;padding:6px;min-height:32px;text-transform:none;letter-spacing:0}
 canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px solid var(--line);border-radius:8px;touch-action:none;display:block;-webkit-touch-callout:none;-webkit-user-select:none}
 .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:10}
@@ -506,10 +515,13 @@ function renderMain(){
       el("h3",{}, el("span",{},"❄︎ Cold WX"), el("button",{class:"linkbtn",onclick:()=>openDoc(null)},"Winter doc ›")));
     // ⓘ sits inside the tick button; tapping it opens the doc without ticking
     const cell = (x,store)=>{ const b=itemBtn(x,store,false); const l=WINTER_LINKS[x];
+      // ▾ opens the guide summary for this item under the grid (tap again to close)
+      if(wnHas(x)) b.append(el("span",{class:"info more"+(wnOpen===x?" on":""),role:"button","aria-label":"More on "+x,onclick:e=>{ e.stopPropagation(); wnOpen=wnOpen===x?null:x; render(); const pn=document.querySelector(".wnote"); if(pn) pn.scrollIntoView({block:"nearest",behavior:"smooth"}); }},"▾"));
       if(l) b.append(el("span",{class:"info",role:"button","aria-label":"Open "+x+" in winter doc",onclick:e=>{ e.stopPropagation(); openDoc(l[0],l[1]); }},"ⓘ"));
       return b; };
     const wg = el("div",{class:"wgrid"}); COLD.forEach(x=>wg.append(cell(x,L.cold)));
-    w.append(wg, el("h3",{style:"margin-top:12px"},"After LND"));
+    w.append(wg); if(COLD.includes(wnOpen)) w.append(wnPanel(wnOpen));
+    w.append(el("h3",{style:"margin-top:12px"},"After LND"));
     const ag = el("div",{class:"wgrid"}); AFTER_LND.forEach(x=>ag.append(cell(x,L.aft)));
     w.append(ag); col.append(w);
   }
@@ -865,6 +877,31 @@ function openSpeech(){
    from Files on the iPad, it is kept in IndexedDB on this device only, and shown full width in an
    iframe from a blob: URL (same origin, so its own highlights keep working). Each winter item jumps to
    a section id (#id) and then to a heading inside it. Update = import the new file again. */
+/* Winter guide notes: Yuval's summary of the El Al Winter Operations Guide, per COLD WX item.
+   Private file winter-notes-737.json (kind pad737-winter-notes), kept in IndexedDB "wnotes"; never in the repo.
+   Lines: "# heading", otherwise a bullet; **bold**. */
+let WNOTES=null, wnOpen=null;
+const WN_DEFAULT=["Temp Corr.","ENG / Wing AI","De-Ice","Run-Up","FC & Flaps","Pre-TO chk"];
+(async()=>{ try{ WNOTES=await idb("readonly",st=>st.get("wnotes")); }catch(e){} if(WNOTES&&S.winter) render(); })();
+const wnHas = x => WNOTES ? !!(WNOTES.items||{})[x] : WN_DEFAULT.includes(x);
+function wnPanel(x){
+  const body=el("div",{class:"wb"});
+  const lines=WNOTES&&WNOTES.items[x];
+  if(!lines){
+    body.append(el("div",{dir:"rtl",style:"padding:8px 0"}, el("p",{},"ההרחבות ממדריך החורף עוד לא נטענו."),
+      el("button",{class:"btn primary",onclick:()=>$("#melFile").click()},"טען קובץ winter-notes-737.json")));
+  } else {
+    const esc=t=>t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
+    let ul=null;
+    lines.forEach(t=>{
+      if(t.startsWith("# ")){ ul=null; body.append(el("h4",{},t.slice(2))); return; }
+      if(!ul){ ul=el("ul"); body.append(ul); }
+      const li=el("li"); li.innerHTML=esc(t); ul.append(li);
+    });
+    body.append(el("p",{class:"hint"}, (WNOTES.source||"")+" · ", el("button",{class:"linkbtn",onclick:()=>$("#melFile").click()},"עדכון קובץ")));
+  }
+  return el("div",{class:"wnote"}, el("div",{class:"wh"}, el("span",{},x), el("button",{class:"linkbtn",onclick:()=>{ wnOpen=null; render(); }},"Close")), body);
+}
 const WINTER_LINKS = {
   "Ex. Inspect.": ["fcom-sp-16","Exterior Inspection"],
   "Prob heat":    ["fcom-sp-16","Preflight Procedure - First Officer"],
@@ -982,8 +1019,8 @@ $("#winterBtn").onclick=()=>{ S.winter=!S.winter; save(); render(); };
    it is kept in IndexedDB on the iPad and rendered by departure phase. */
 $("#melBtn").onclick=()=>openMEL();
 $("#melFile").addEventListener("change",async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return;
-  try{ const k=await importPrivate(f); if(k==="mel") openMEL(); else if(k==="tanchum") openBook(); else if(k==="qrh") openQRH(); else if(k==="dg") openDG(); else if(k==="airports"){ if(aptPending&&aptFind(aptPending.v)) openAirport(aptPending.v,aptPending.role); else toast("קובץ השדות נטען ("+Object.keys(APTS).length+" שדות)."); if(aptImported&&aptImported.skipped.length) toast("לא זוהה קוד שדה בכותרת של: "+aptImported.skipped.join(", ")); aptImported=null; } else openFleet(fleetTail); }
-  catch(err){ toast("הקובץ שנבחר אינו קובץ של האפליקציה (mel-737.json, fleet-737.json, tanchum-737.json, dg-codes-737.json, קובץ השדות או קובץ ה-QRH)."); } });
+  try{ const k=await importPrivate(f); if(k==="mel") openMEL(); else if(k==="tanchum") openBook(); else if(k==="qrh") openQRH(); else if(k==="dg") openDG(); else if(k==="wnotes") toast("הרחבות החורף נטענו."); else if(k==="airports"){ if(aptPending&&aptFind(aptPending.v)) openAirport(aptPending.v,aptPending.role); else toast("קובץ השדות נטען ("+Object.keys(APTS).length+" שדות)."); if(aptImported&&aptImported.skipped.length) toast("לא זוהה קוד שדה בכותרת של: "+aptImported.skipped.join(", ")); aptImported=null; } else openFleet(fleetTail); }
+  catch(err){ toast("הקובץ שנבחר אינו קובץ של האפליקציה (mel-737.json, fleet-737.json, tanchum-737.json, dg-codes-737.json, winter-notes-737.json, קובץ השדות או קובץ ה-QRH)."); } });
 /* ---------- Airport notes (Yuval's own notes; kept only on the iPad, keyed by ICAO, found by IATA or ICAO) ---------- */
 let APTS={};
 const aptAll = async()=>{ try{ return (await idb("readonly",st=>st.get("airports")))||{}; }catch(e){ return {}; } };
@@ -1455,6 +1492,7 @@ function tailKey(v){
 }
 async function importPrivate(f){
   const d=JSON.parse(await f.text());
+  if(d.kind==="pad737-winter-notes"){ await idb("readwrite",st=>st.put(d,"wnotes")); WNOTES=d; render(); return "wnotes"; }
   if(d.kind==="pad737-dg"){ await idb("readwrite",st=>st.put(d,"dg")); DG=d; return "dg"; }
   if(d.kind==="pad737-mel"){ await idb("readwrite",st=>st.put(d,"mel")); return "mel"; }
   if(d.kind==="pad737-doc"&&d.id==="tanchum"){ await idb("readwrite",st=>st.put(d,"tanchum")); BOOK=d; $("#bookBody").innerHTML=""; return "tanchum"; }
