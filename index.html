@@ -124,7 +124,7 @@ canvas.sketch{width:100%;flex:1;min-height:0;background:var(--panel2);border:1px
 .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .ro .item,.ro input,.ro textarea{pointer-events:none}
 .banner{background:var(--nextBg);border:1px solid var(--next);border-radius:10px;padding:8px 12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
-/* --- notes row: MEL + Special EFP --- */
+/* --- notes row: MEL + Special EFP + LMC --- */
 .notesrow{display:flex;gap:10px;align-items:stretch;flex-direction:row}
 .notesrow .f{flex:1}
 .pills{display:flex;gap:8px}
@@ -429,7 +429,9 @@ const PHASE_END = new Set(["ATIS","Preflight CL","Press. Hyd","Before start CL",
 const MILESTONES = new Set(["Preflight CL","Before start CL"]);
 const FLOW = ["Cabin log book","Water / waste","2C / Service pax","Security check","NOTOC","ATIS","Preflight CL","Refuel","Dep clearance","Briefing","ATL > Press. Hyd","APU > Disc. Ext.","Loadsheet","OPT","Speech","Doors","Press. Hyd","Before start CL","PUSH","Cabin ready / GPS"];
 // PUSH is not ticked: it is a readiness marker that turns green once every item above it is done.
-const TICK = FLOW.filter(x=>x!=="PUSH");
+// LMC joins the flow right after Loadsheet only when the leg's LMC box is on.
+const flowOf = L => L.lmc ? FLOW.flatMap(x=>x==="Loadsheet"?[x,"LMC"]:[x]) : FLOW;
+const tickOf = L => flowOf(L).filter(x=>x!=="PUSH");
 const COLD = ["Ex. Inspect.","Prob heat","Temp Corr.","ENG / Wing AI","De-Ice","Run-Up","FC & Flaps","Pre-TO chk"];
 const AFTER_LND = ["ENG Anti Ice","Flaps 15","Trim 5"];
 const FIELDS = [
@@ -475,9 +477,9 @@ function render(){
 function renderTabs(){
   const t = $("#tabs"); t.innerHTML="";
   day().legs.forEach((L,i)=>{
-    const n = TICK.filter(x=>L.flow[x]).length;
+    const tick = tickOf(L), n = tick.filter(x=>L.flow[x]).length;
     t.append(el("button",{class:"tab"+(i===day().cur?" on":""),onclick:()=>{day().cur=i; save(); render(); $("#main").scrollTop=0;}},
-      (L.f.flt||("Leg "+(i+1))), el("small",{}, n===TICK.length?"✓":n+"/"+TICK.length)));
+      (L.f.flt||("Leg "+(i+1))), el("small",{}, n===tick.length?"✓":n+"/"+tick.length)));
   });
   $("#addLeg").style.display = viewing ? "none" : "";
 }
@@ -526,9 +528,9 @@ function renderMain(){
     w.append(ag); col.append(w);
   }
   const nc = el("div",{class:"card notes"});
-  const pill = (key,label) => el("button",{class:"efp"+(L[key]?" on":""),onclick:()=>{ if(viewing) return; L[key]=!L[key]; save(); renderMain(); }},
+  const pill = (key,label) => el("button",{class:"efp"+(L[key]?" on":""),onclick:()=>{ if(viewing) return; L[key]=!L[key]; if(key==="lmc"){ delete L.flow.LMC; renderTabs(); } save(); renderMain(); }},
     el("span",{class:"box"}, L[key]?"✓":""), el("span",{},label));
-  const efp = el("div",{class:"pills"}, pill("melopt","MEL in OPT"), pill("sefp","Special EFP"));
+  const efp = el("div",{class:"pills"}, pill("melopt","MEL in OPT"), pill("sefp","Special EFP"), pill("lmc","LMC"));
   [["mel","MEL / Supp."]].forEach(([k,lab])=>{
     nc.append(el("div",{class:"f"}, el("div",{class:"melhead"}, el("label",{},lab), efp),
       el("textarea",{autocapitalize:"characters",autocorrect:"off",spellcheck:"false",oninput:e=>{L.notes[k]=e.target.value; save();}}, L.notes[k]||"")));
@@ -544,20 +546,21 @@ function renderFlow(animate){
   const L = leg(), card = $("#flowcard"); if(!card) return;
   const oldList = card.querySelector(".flow"), oldTop = oldList ? oldList.scrollTop : 0;
   card.innerHTML = "";
-  const done = TICK.filter(x=>L.flow[x]).length;
-  const nextIdx = FLOW.findIndex(x=>x!=="PUSH" && !L.flow[x]);
-  const pushAt = FLOW.indexOf("PUSH"), pushReady = FLOW.slice(0,pushAt).every(x=>L.flow[x]);
+  const flow = flowOf(L), tick = tickOf(L);
+  const done = tick.filter(x=>L.flow[x]).length;
+  const nextIdx = flow.findIndex(x=>x!=="PUSH" && !L.flow[x]);
+  const pushAt = flow.indexOf("PUSH"), pushReady = flow.slice(0,pushAt).every(x=>L.flow[x]);
   card.append(
-    el("h3",{}, el("span",{},"Departure flow  "+done+"/"+TICK.length), viewing?"":el("button",{class:"linkbtn",onclick:()=>confirmBox("Clear all ticks for this leg?",[["Cancel",()=>{}],["Clear",()=>{L.flow={};save();renderFlow(false);renderTabs();},"danger"]])},"Reset leg")),
-    el("div",{class:"progress"}, el("div",{style:"width:"+(done/TICK.length*100)+"%"})));
+    el("h3",{}, el("span",{},"Departure flow  "+done+"/"+tick.length), viewing?"":el("button",{class:"linkbtn",onclick:()=>confirmBox("Clear all ticks for this leg?",[["Cancel",()=>{}],["Clear",()=>{L.flow={};save();renderFlow(false);renderTabs();},"danger"]])},"Reset leg")),
+    el("div",{class:"progress"}, el("div",{style:"width:"+(done/tick.length*100)+"%"})));
   const fl = el("div",{class:"flow"});
-  FLOW.forEach((x,i)=>{
+  flow.forEach((x,i)=>{
     if(x==="PUSH"){ fl.append(el("div",{class:"pushmark"+(pushReady?" ready":"")}, el("span",{},"PUSH"), el("small",{}, pushReady?"Ready":""))); fl.append(el("div",{class:"sep"})); return; }
     const b = itemBtn(x, L.flow, i===nextIdx, false, ()=>{ renderFlow(true); renderTabs(); });
     if(MILESTONES.has(x)) b.classList.add("ms");
     if(i===nextIdx) b.id="nextItem";
     fl.append(b);
-    if(PHASE_END.has(x) && i<FLOW.length-1) fl.append(el("div",{class:"sep"}));
+    if(PHASE_END.has(x) && i<flow.length-1) fl.append(el("div",{class:"sep"}));
   });
   card.append(fl);
   fl.scrollTop = oldTop;
